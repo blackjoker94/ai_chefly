@@ -253,14 +253,273 @@ EXTRA_PANTRY_SYNONYMS: dict[str, str] = {
     "florets": "broccoli",
 }
 
+ARABIC_AND_FRANCO_PHRASES: dict[str, str] = {
+    "فلفل رومي": "bell_pepper",
+    "فلفل حامي": "chili_pepper",
+    "زيت زيتون": "olive_oil",
+    "صدور فراخ": "chicken",
+    "وراك فراخ": "chicken",
+    "لحمه مفرومه": "beef",
+    "جبنه موتزاريلا": "cheese",
+    "جبنه شيدر": "cheese",
+    "جبنه فيتا": "cheese",
+    "فول مدمس": "fava_beans",
+    "عدس اصفر": "lentils",
+    "عدس بجبه": "lentils",
+    "عيش بلدي": "bread",
+    "شوربه عدس": "lentils",
+    "zeyt zatoon": "olive_oil",
+    "zeit zatoon": "olive_oil",
+    "felfel romy": "bell_pepper",
+    "felfel 7amy": "chili_pepper",
+    "lahma mafroma": "beef",
+    "la7ma mafroma": "beef",
+    "3esh balady": "bread",
+}
+
+ARABIC_AND_FRANCO_SYNONYMS: dict[str, str] = {
+    # Egyptian Arabic
+    "بيض": "egg",
+    "بيضه": "egg",
+    "طماطم": "tomato",
+    "قوطه": "tomato",
+    "فراخ": "chicken",
+    "دجاج": "chicken",
+    "فرخه": "chicken",
+    "رز": "rice",
+    "ارز": "rice",
+    "توم": "garlic",
+    "ثوم": "garlic",
+    "مكرونه": "pasta",
+    "معكرونه": "pasta",
+    "اسباجتي": "pasta",
+    "جبنه": "cheese",
+    "جبن": "cheese",
+    "بصل": "onion",
+    "بصله": "onion",
+    "بطاطس": "potato",
+    "بطاطا": "potato",
+    "فلفل": "bell_pepper",
+    "خيار": "cucumber",
+    "ليمون": "lemon",
+    "عيش": "bread",
+    "خبز": "bread",
+    "لبن": "milk",
+    "حليب": "milk",
+    "زبده": "butter",
+    "سمنه": "butter",
+    "جزر": "carrot",
+    "زيت": "olive_oil",
+    "لحمه": "beef",
+    "لحم": "beef",
+    "سمك": "fish",
+    "سلمون": "fish",
+    "تونه": "fish",
+    "جمبري": "fish",
+    "كوسه": "zucchini",
+    "باذنجان": "eggplant",
+    "بتنجان": "eggplant",
+    "موز": "banana",
+    "تفاح": "apple",
+    "برتقال": "orange",
+    "فراوله": "strawberry",
+    "بروكلي": "broccoli",
+    "خس": "lettuce",
+    "مشروم": "mushroom",
+    "سبانخ": "spinach",
+    "زبادي": "yogurt",
+    "ذره": "corn",
+    "شطه": "chili_pepper",
+    "عدس": "lentils",
+    "حمص": "chickpeas",
+    "فول": "fava_beans",
+    "ملوخيه": "molokhia",
+    "باميه": "okra",
+    "شوفان": "oats",
+    "عسل": "honey",
+    "سكر": "sugar",
+    "دقيق": "flour",
+    "خل": "vinegar",
+    "بقدونس": "parsley",
+    "كمون": "cumin",
+    "كزبره": "coriander",
+    # Franco-Arab
+    "beid": "egg",
+    "bed": "egg",
+    "baid": "egg",
+    "tamatem": "tomato",
+    "tmatem": "tomato",
+    "outa": "tomato",
+    "2outa": "tomato",
+    "ferakh": "chicken",
+    "ferekh": "chicken",
+    "farakh": "chicken",
+    "roz": "rice",
+    "rozz": "rice",
+    "toom": "garlic",
+    "toum": "garlic",
+    "tom": "garlic",
+    "makarona": "pasta",
+    "macarona": "pasta",
+    "gebna": "cheese",
+    "gibna": "cheese",
+    "basal": "onion",
+    "batates": "potato",
+    "batatas": "potato",
+    "felfel": "bell_pepper",
+    "kheyar": "cucumber",
+    "khyar": "cucumber",
+    "lamoon": "lemon",
+    "lamon": "lemon",
+    "3esh": "bread",
+    "aish": "bread",
+    "laban": "milk",
+    "zebda": "butter",
+    "gazar": "carrot",
+    "zeit": "olive_oil",
+    "zeyt": "olive_oil",
+    "lahma": "beef",
+    "la7ma": "beef",
+    "samak": "fish",
+    "gambari": "fish",
+    "kosa": "zucchini",
+    "kousa": "zucchini",
+    "betengan": "eggplant",
+    "betingan": "eggplant",
+    "moz": "banana",
+    "tofah": "apple",
+    "tofa7": "apple",
+    "bortoqal": "orange",
+    "farawla": "strawberry",
+    "sabanekh": "spinach",
+    "zabady": "yogurt",
+    "zabadi": "yogurt",
+    "dora": "corn",
+    "shatta": "chili_pepper",
+    "3ads": "lentils",
+    "ads": "lentils",
+    "hommos": "chickpeas",
+    "7omos": "chickpeas",
+    "foul": "fava_beans",
+    "ful": "fava_beans",
+    "molokhia": "molokhia",
+    "molokheya": "molokhia",
+    "bamia": "okra",
+}
+
+CANONICAL_TO_ARABIC_FTS: dict[str, str] = {
+    "egg": "بيض beid",
+    "tomato": "طماطم قوطه tamatem",
+    "chicken": "فراخ دجاج ferakh",
+    "rice": "رز ارز roz",
+    "garlic": "توم ثوم toom",
+    "pasta": "مكرونه makarona",
+    "cheese": "جبنه gebna",
+    "onion": "بصل basal",
+    "potato": "بطاطس batates",
+    "bell_pepper": "فلفل رومي felfel",
+    "cucumber": "خيار kheyar",
+    "lemon": "ليمون lamoon",
+    "bread": "عيش خبز بلدي 3esh",
+    "milk": "لبن حليب laban",
+    "butter": "زبده سمنه zebda",
+    "carrot": "جزر gazar",
+    "olive_oil": "زيت زيتون zeit",
+    "beef": "لحمه مفرومه lahma la7ma",
+    "fish": "سمك جمبري سلمون samak",
+    "zucchini": "كوسه kosa",
+    "eggplant": "باذنجان بتنجان betengan",
+    "banana": "موز moz",
+    "apple": "تفاح tofah",
+    "orange": "برتقال bortoqal",
+    "strawberry": "فراوله farawla",
+    "broccoli": "بروكلي",
+    "lettuce": "خس",
+    "mushroom": "مشروم",
+    "spinach": "سبانخ sabanekh",
+    "yogurt": "زبادي zabady",
+    "corn": "ذره dora",
+    "chili_pepper": "فلفل حامي شطه shatta",
+    "lentils": "عدس 3ads ads",
+    "chickpeas": "حمص hommos",
+    "fava_beans": "فول مدمس foul",
+    "molokhia": "ملوخيه molokheya",
+    "okra": "باميه bamia",
+}
+
+RECIPE_ARABIC_ALIASES: dict[str, str] = {
+    "egyptian-koshari": "كشري مصري عدس مكرونه رز بصل koshary koshari",
+    "egyptian-molokhia-with-chicken-and-rice": "ملوخيه بالفراخ والرز طشه توم molokheya molokhia",
+    "egyptian-hawawshi": "حواوشي بلدي لحمه عيش حواوشى hawawshy hawawshi",
+    "egyptian-fattah": "فته مصريه باللحمه والعيش والرز fattah fatta",
+    "classic-egyptian-shakshuka": "شكشوكه بيض وطماطم وبصل فطار مصري shakshoka shakshuka",
+    "ful-medames": "فول مدمس فطار مصري بالزيت والليمون foul ful",
+    "egyptian-taameya-green-falafel": "طعميه فلافل مصريه بالفول المدشوش ta3meya tameya",
+    "egyptian-bamia-okra-beef-stew": "باميه باللحمه وصلصه الطماطم bamia",
+    "mahshi-stuffed-zucchini-and-eggplant": "محشي كوسه وباذنجان بالرز mahshy mahshi",
+    "macarona-bechamel": "مكرونه بشاميل باللحمه المفرومه والجبنه makarona bashamel",
+    "sayadeya-spiced-fish-and-rice": "سمك صياديه ورز بالبصل المكرمل sayadeya",
+    "egyptian-mesakaa-eggplant-moussaka": "مسقعه باذنجان وفلفل وصلصه mesa2a3a mesakaa",
+    "shish-tawook-chicken-skewers": "شيش طاووق فراخ مشويه بالزبادي shish tawook",
+    "street-style-chicken-shawarma-wrap": "شاورما فراخ سوري ومصري عيش shawerma shawarma",
+    "egyptian-kofta-kebab": "كفته مشويه لحمه كفته الحاتي kofta",
+    "shorbet-ads-egyptian-red-lentil-soup": "شوربه عدس مصريه بالجزر والليمون shorbet 3ads ads",
+    "roz-bel-laban-egyptian-rice-pudding": "رز بلبن حلو مصري بالمكسرات roz bel laban",
+    "om-ali-egyptian-bread-pudding": "ام علي حلو مصري باللبن والزبده om 3ali om ali",
+    "baladi-salad-with-grilled-chicken": "سلطه بلدي بالفراخ المشويه دايت صحي",
+    "smash-burger-tacos": "سماش برجر تاكو تريند سريع",
+    "crispy-rice-salmon-bowl": "سلمون مع رز مقرمش تريند",
+    "garlic-butter-steak-bites": "مكعبات ستيك بالزبده والتوم سريع",
+    "spicy-garlic-tomato-rigatoni": "مكرونه سبايسي بالصلصه والتوم",
+    "baked-feta-and-cherry-tomato-pasta": "مكرونه بالجبنه الفيتا والطماطم تريند",
+    "banana-oat-pancakes": "بان كيك شوفان وموز فطار صحي سريع",
+    "10-minute-tomato-garlic-egg-scramble": "بيض بالطماطم والبصل سريع فطار",
+    "20-minute-one-pan-garlic-chicken-and-rice": "فراخ بالتوم والرز في طاسه واحده سريع",
+}
+
+
+def normalize_arabic_text(text: str) -> str:
+    """Normalize Arabic letters, strip diacritics, and normalize Arabic punctuation."""
+    cleaned = re.sub(r"[\u064B-\u065F\u0670\u0640]", "", text)
+    cleaned = (
+        cleaned.replace("أ", "ا")
+        .replace("إ", "ا")
+        .replace("آ", "ا")
+        .replace("ة", "ه")
+        .replace("ى", "ي")
+        .replace("ؤ", "و")
+        .replace("ئ", "ي")
+        .replace("،", ",")
+    )
+    arabic_digits = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+    return cleaned.translate(arabic_digits)
+
+
+def _has_arabic(text: str) -> bool:
+    return any("\u0600" <= ch <= "\u06FF" for ch in text)
+
+
+def _lookup_arabic_synonym(word: str, synonyms: dict[str, str]) -> str | None:
+    if word in synonyms:
+        return synonyms[word]
+    if word.startswith("ال") and len(word) > 3 and word[2:] in synonyms:
+        return synonyms[word[2:]]
+    if word.startswith("وال") and len(word) > 4 and word[3:] in synonyms:
+        return synonyms[word[3:]]
+    if word.startswith("و") and len(word) > 3 and word[1:] in synonyms:
+        return synonyms[word[1:]]
+    return None
+
 
 def build_synonym_table(classes_config_path: Path = DEFAULT_CLASSES_CONFIG) -> dict[str, str]:
-    """Combine Vision ``classes.yaml`` synonyms with extra culinary pantry aliases."""
+    """Combine Vision ``classes.yaml`` synonyms with English, Arabic, and Franco aliases."""
     table: dict[str, str] = {}
     if classes_config_path.is_file():
         cfg = load_classes_config(classes_config_path)
         table.update(cfg.synonyms)
     table.update(EXTRA_PANTRY_SYNONYMS)
+    for k, v in ARABIC_AND_FRANCO_SYNONYMS.items():
+        table[normalize_arabic_text(k.lower())] = v
     return table
 
 
@@ -268,25 +527,32 @@ def extract_ingredient_tokens(
     ingredients: list[str],
     synonym_table: dict[str, str] | None = None,
 ) -> list[str]:
-    """Extract sorted unique canonical ingredient tokens from ingredient lines."""
+    """Extract sorted unique canonical ingredient tokens from EN, AR, or Franco lines."""
     synonyms = synonym_table if synonym_table is not None else build_synonym_table()
     tokens: set[str] = set()
 
-    # Longest multi-word phrases first so e.g. "red bell pepper" beats "pepper".
-    ordered_phrases = sorted(MULTI_WORD_PHRASES.items(), key=lambda kv: len(kv[0]), reverse=True)
+    combined_phrases = {**MULTI_WORD_PHRASES}
+    for k, v in ARABIC_AND_FRANCO_PHRASES.items():
+        combined_phrases[normalize_arabic_text(k.lower())] = v
+
+    ordered_phrases = sorted(combined_phrases.items(), key=lambda kv: len(kv[0]), reverse=True)
 
     for raw_line in ingredients:
-        cleaned = raw_line.lower()
-        # Strip numbers, fractions (1/2), measurements attached to numbers (500g), punctuation.
-        cleaned = re.sub(r"\b\d+(?:[./]\d+)?\s*(?:g|gm|kg|ml|l|oz|lb|lbs)?\b", " ", cleaned)
-        cleaned = re.sub(r"[^a-z\s]", " ", cleaned)
+        cleaned = normalize_arabic_text(raw_line.lower())
+        # Strip standalone quantities/measurements without breaking Franco words like "3esh" or "3ads".
+        cleaned = re.sub(
+            r"(?<![a-z0-9\u0600-\u06FF])\d+(?:[./]\d+)?\s*(?:g|gm|kg|ml|l|oz|lb|lbs)?(?![a-z0-9\u0600-\u06FF])",
+            " ",
+            cleaned,
+        )
+        cleaned = re.sub(r"[^a-z0-9\u0600-\u06FF\s]", " ", cleaned)
         cleaned = re.sub(r"\s+", " ", cleaned).strip()
         if not cleaned:
             continue
 
         matched_phrase = False
         for phrase, canonical in ordered_phrases:
-            pattern = rf"\b{re.escape(phrase)}\b"
+            pattern = rf"(?:^|\s){re.escape(phrase)}(?=\s|$)"
             if re.search(pattern, cleaned):
                 tokens.add(canonical)
                 cleaned = re.sub(pattern, " ", cleaned)
@@ -294,13 +560,20 @@ def extract_ingredient_tokens(
 
         words = [w for w in cleaned.split() if w not in UNIT_AND_STOP_WORDS and len(w) > 1]
         for word in words:
+            if _has_arabic(word):
+                mapped = _lookup_arabic_synonym(word, synonyms)
+                if mapped:
+                    tokens.add(mapped)
+                elif not matched_phrase:
+                    tokens.add(word)
+                continue
+
             snake = to_snake_case(word)
             if not snake:
                 continue
             if snake in synonyms:
                 tokens.add(synonyms[snake])
             elif not matched_phrase:
-                # Singularize simple plural nouns when not in synonym table.
                 singular = snake[:-1] if snake.endswith("s") and len(snake) > 3 else snake
                 tokens.add(synonyms.get(singular, snake))
 
@@ -319,9 +592,14 @@ def normalize_ingredient_query(
     for item in query_items:
         extracted = extract_ingredient_tokens([item], synonym_table=synonyms)
         if not extracted:
-            fallback = to_snake_case(item)
-            if fallback:
-                extracted = [synonyms.get(fallback, fallback)]
+            norm_item = normalize_arabic_text(item.strip().lower())
+            if _has_arabic(norm_item):
+                mapped = _lookup_arabic_synonym(norm_item, synonyms)
+                extracted = [mapped or norm_item] if norm_item else []
+            else:
+                fallback = to_snake_case(norm_item)
+                if fallback:
+                    extracted = [synonyms.get(fallback, fallback)]
         for tok in extracted:
             if tok not in seen:
                 seen.add(tok)
@@ -577,6 +855,19 @@ def build_recipe_db(
             )
             unique_tokens.update(recipe["tokens"])
 
+            arabic_ing_terms = " ".join(
+                CANONICAL_TO_ARABIC_FTS[tok]
+                for tok in recipe["tokens"]
+                if tok in CANONICAL_TO_ARABIC_FTS
+            )
+            arabic_alias_terms = RECIPE_ARABIC_ALIASES.get(recipe["slug"], "")
+            normalized_tags = normalize_arabic_text(
+                f"{' '.join(recipe['tags'])} {arabic_alias_terms}".strip()
+            )
+            normalized_ings = normalize_arabic_text(
+                f"{' '.join(recipe['ingredients'])} {arabic_ing_terms}".strip()
+            )
+
             conn.execute(
                 """
                 INSERT INTO recipes_fts (
@@ -585,11 +876,11 @@ def build_recipe_db(
                 """,
                 (
                     recipe_id,
-                    recipe["name"],
-                    recipe["description"],
-                    " ".join(recipe["ingredients"]),
-                    recipe["cuisine"],
-                    " ".join(recipe["tags"]),
+                    normalize_arabic_text(recipe["name"]),
+                    normalize_arabic_text(recipe["description"]),
+                    normalized_ings,
+                    normalize_arabic_text(recipe["cuisine"]),
+                    normalized_tags,
                 ),
             )
 

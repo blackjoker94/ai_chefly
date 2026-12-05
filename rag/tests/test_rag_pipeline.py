@@ -181,6 +181,36 @@ class RagPipelineTests(unittest.TestCase):
         self.assertTrue(context)
         self.assertLessEqual(len(context), 140)
 
+    def test_suggest_from_arabic_and_franco_ingredients(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            curated = tmp_path / "curated.json"
+            db_path = tmp_path / "recipes.db"
+            curated.write_text(json.dumps(_sample_recipes()), encoding="utf-8")
+            build_recipe_db(output_path=db_path, curated_path=curated)
+
+            ar_res = suggest_from_ingredients(db_path, ["بيض", "طماطم", "بصل"], limit=2)
+            franco_res = suggest_from_ingredients(db_path, ["beid", "tamatem", "basal"], limit=2)
+
+            self.assertEqual(ar_res[0]["name"], "Quick Shakshuka")
+            self.assertEqual(franco_res[0]["name"], "Quick Shakshuka")
+
+    def test_search_recipes_matches_arabic_and_franco_aliases(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            curated = tmp_path / "curated.json"
+            db_path = tmp_path / "recipes.db"
+            sample = _sample_recipes()
+            sample[0]["name"] = "Egyptian Koshari"
+            curated.write_text(json.dumps(sample), encoding="utf-8")
+            build_recipe_db(output_path=db_path, curated_path=curated)
+
+            ar_search = search_recipes(db_path, "كشري", limit=2)
+            franco_search = search_recipes(db_path, "koshary", limit=2)
+
+            self.assertEqual(ar_search[0]["name"], "Egyptian Koshari")
+            self.assertEqual(franco_search[0]["name"], "Egyptian Koshari")
+
 
 if __name__ == "__main__":
     unittest.main()

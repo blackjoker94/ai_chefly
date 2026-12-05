@@ -54,6 +54,7 @@ class LlmPipelineTests(unittest.TestCase):
             self.assertEqual(stats["validation"]["leakage_train_test"], 0)
             self.assertEqual(stats["validation"]["leakage_train_val"], 0)
             self.assertEqual(stats["validation"]["schema_valid_pct"], 100.0)
+            self.assertEqual(set(stats["language_counts"].keys()), {"en", "ar_eg", "franco"})
             self.assertTrue((out_dir / "train.jsonl").is_file())
             self.assertTrue((out_dir / "val.jsonl").is_file())
             self.assertTrue((out_dir / "test.jsonl").is_file())
@@ -127,6 +128,21 @@ class LlmPipelineTests(unittest.TestCase):
         non_refusal = "To fix a Python syntax error, check your indentation on line 4."
 
         self.assertTrue(score_prediction("chat", refusal, is_off_topic=True)["passed"])
+        self.assertFalse(score_prediction("chat", non_refusal, is_off_topic=True)["passed"])
+
+    def test_score_prediction_detects_arabic_and_franco_refusal_with_redirect(self) -> None:
+        ar_refusal = (
+            "معلش، أنا شيفلي وبساعد بس في الأكل والطبخ والوصفات والتغذية. "
+            "قولي عندك مكونات إيه في التلاجة وأنا أساعدك!"
+        )
+        fr_refusal = (
+            "asef, ana chefly basa3ed bas fel akl wel tabkh wel wasafat. "
+            "2olly 3andak eh fel tallaga!"
+        )
+        non_refusal = "تقدر تكتب كود بايثون باستخدام مكتبة requests بسهولة."
+
+        self.assertTrue(score_prediction("chat", ar_refusal, is_off_topic=True)["passed"])
+        self.assertTrue(score_prediction("chat", fr_refusal, is_off_topic=True)["passed"])
         self.assertFalse(score_prediction("chat", non_refusal, is_off_topic=True)["passed"])
 
     def test_create_manifest_computes_sha256_and_budget(self) -> None:

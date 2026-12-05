@@ -59,9 +59,15 @@ INGREDIENT_BENCHMARKS: list[tuple[list[str], list[str]]] = [
     (["Eggs", "Yogurt", "Spinach", "Cheese"], ["yogurt egg wrap", "muffins"]),
     (["Broccoli", "Cheese", "Rice", "Milk"], ["broccoli cheddar"]),
     (["Pasta", "Beef", "Cheese", "Milk"], ["macarona bechamel", "pasta"]),
+    # Egyptian Arabic & Franco-Arab ingredient queries
+    (["بيض", "طماطم", "بصل"], ["shakshuka", "scramble"]),
+    (["فراخ", "رز", "توم"], ["chicken", "molokhia"]),
+    (["لحمة", "بصل", "عيش"], ["hawawshi", "fattah"]),
+    (["beid", "tamatem", "basal"], ["shakshuka", "scramble"]),
+    (["ferakh", "batates", "toom"], ["shawarma", "chicken"]),
 ]
 
-# 10 natural-language FTS5 search queries
+# 15 natural-language FTS5 search queries (10 EN + 5 AR/Franco)
 SEARCH_BENCHMARKS: list[tuple[str, list[str]]] = [
     ("quick egyptian lentils", ["koshari", "shorbet ads", "lentil"]),
     ("spicy garlic pasta tomato", ["rigatoni", "pasta", "tomato"]),
@@ -73,6 +79,11 @@ SEARCH_BENCHMARKS: list[tuple[str, list[str]]] = [
     ("sweet banana breakfast", ["pancakes", "smoothie"]),
     ("bechamel baked pasta", ["macarona bechamel"]),
     ("lemon seafood fish", ["sayadeya", "fish", "salmon"]),
+    ("كشري مصري", ["koshari"]),
+    ("شوربة عدس", ["shorbet ads"]),
+    ("ملوخية فراخ", ["molokhia"]),
+    ("حواوشي", ["hawawshi"]),
+    ("shorbet 3ads", ["shorbet ads"]),
 ]
 
 # 5 trendy / constrained filter queries
@@ -300,7 +311,7 @@ def write_markdown_report(report: dict[str, Any], md_path: Path) -> None:
         "| :--- | :---: | :---: | :---: |",
         f"| Database Size | `{report['size_mb']} MB` | `<= 30.0 MB` | {'PASS' if report['size_mb'] <= 30.0 else 'FAIL'} |",
         f"| `AiRecipe` Schema Compliance | `{schema['compliance_pct']}%` ({schema['valid_rows']}/{schema['total_rows']}) | `100%` | {'PASS' if schema['compliance_pct'] == 100.0 else 'FAIL'} |",
-        f"| Benchmark Queries | `{report['total_queries']}` | `50` | PASS |",
+        f"| Benchmark Queries | `{report['total_queries']}` | `60` | PASS |",
         f"| Top-3 Relevance (`Hit@3`) | `{report['hit_at_3_pct']}%` ({report['hits']}/{report['total_queries']}) | `>= 90%` | {'PASS' if report['hit_at_3_pct'] >= 90.0 else 'FAIL'} |",
         f"| Mean Query Latency | `{lat['avg']} ms` | `< 50 ms` | {'PASS' if lat['avg'] < 50.0 else 'FAIL'} |",
         f"| `p95` Query Latency | `{lat['p95']} ms` | `< 50 ms` | {'PASS' if lat['p95'] < 50.0 else 'FAIL'} |",

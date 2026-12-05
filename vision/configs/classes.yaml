@@ -168,3 +168,37 @@ synonyms:
   red_chili: chili_pepper
   jalapeno: chili_pepper
   hot_pepper: chili_pepper
+
+ar_display_names:
+  egg: بيض
+  tomato: طماطم
+  chicken: فراخ
+  rice: رز
+  garlic: توم
+  pasta: مكرونة
+  cheese: جبنة
+  onion: بصل
+  potato: بطاطس
+  bell_pepper: فلفل رومي
+  cucumber: خيار
+  lemon: ليمون
+  bread: عيش
+  milk: لبن
+  butter: زبدة
+  carrot: جزر
+  olive_oil: زيت زيتون
+  beef: لحمة
+  fish: سمك
+  zucchini: كوسة
+  eggplant: باذنجان
+  banana: موز
+  apple: تفاح
+  orange: برتقال
+  strawberry: فراولة
+  broccoli: بروكلي
+  lettuce: خس
+  mushroom: مشروم
+  spinach: سبانخ
+  yogurt: زبادي
+  corn: ذرة
+  chili_pepper: فلفل حامي

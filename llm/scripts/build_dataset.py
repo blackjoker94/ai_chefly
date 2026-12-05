@@ -1,7 +1,8 @@
-"""Generate and validate Chefly's 2,400-example multi-task LLM training dataset.
+"""Generate and validate Chefly's 3,000-example trilingual multi-task LLM dataset.
 
-Uses Python 3 standard library only and reuses ``rag/data/curated_recipes.json``
-plus Phase 2 ingredient normalization so Vision, RAG, and LLM align end-to-end.
+Supports English (``en``), Egyptian Arabic (``ar_eg``), and Franco-Arab
+(``franco``) while enforcing strict English ``AiRecipe`` JSON keys and
+zero prompt leakage across splits.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ for path_entry in (LLM_SCRIPTS_DIR, RAG_SCRIPTS_DIR):
     if str(path_entry) not in sys.path:
         sys.path.insert(0, str(path_entry))
 
+from arabic_data import generate_bilingual_examples  # noqa: E402
 from build_recipe_db import (  # noqa: E402
     DEFAULT_CURATED_PATH,
     build_synonym_table,
@@ -823,10 +825,10 @@ def build_dataset(
     curated_path: Path = DEFAULT_CURATED_PATH,
     output_dir: Path = DEFAULT_OUTPUT_DIR,
     stats_output: Path = DEFAULT_STATS_OUTPUT,
-    total_examples: int = 2400,
+    total_examples: int = 3000,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Generate stratified train/val/test JSONL files for Chefly LLM fine-tuning."""
+    """Generate stratified trilingual train/val/test JSONL files for Chefly LLM."""
     if not curated_path.is_file():
         raise FileNotFoundError(f"Curated recipes not found: {curated_path}")
 
@@ -834,21 +836,43 @@ def build_dataset(
     synonym_table = build_synonym_table()
     rng = random.Random(seed)
 
-    chat_n = round(total_examples * 0.35)
-    off_topic_n = round(chat_n * 0.30)
-    culinary_n = chat_n - off_topic_n
-    gen_n = round(total_examples * 0.20)
-    opt_n = round(total_examples * 0.20)
-    ing_n = round(total_examples * 0.15)
-    trendy_n = total_examples - (chat_n + gen_n + opt_n + ing_n)
+    def _task_counts(n: int) -> dict[str, int]:
+        chat_n = round(n * 0.35)
+        off_topic_n = round(chat_n * 0.30)
+        culinary_n = chat_n - off_topic_n
+        gen_n = round(n * 0.20)
+        opt_n = round(n * 0.20)
+        ing_n = round(n * 0.15)
+        trendy_n = max(0, n - (chat_n + gen_n + opt_n + ing_n))
+        return {
+            "chat_culinary": culinary_n,
+            "chat_off_topic": off_topic_n,
+            "generateRecipe": gen_n,
+            "optimizeRecipe": opt_n,
+            "suggestFromIngredients": ing_n,
+            "trendyRecipes": trendy_n,
+        }
 
-    raw_rows = (
-        _generate_chat_examples(recipes, rng, culinary_n, off_topic_n)
-        + _generate_recipe_examples(recipes, rng, gen_n)
-        + _generate_optimize_examples(recipes, rng, opt_n)
-        + _generate_ingredient_examples(recipes, synonym_table, rng, ing_n)
-        + _generate_trendy_examples(recipes, rng, trendy_n)
+    en_total = round(total_examples * 0.65)
+    ar_total = round(total_examples * 0.25)
+    franco_total = max(0, total_examples - en_total - ar_total)
+
+    en_c = _task_counts(en_total)
+    ar_c = _task_counts(ar_total)
+    fr_c = _task_counts(franco_total)
+
+    en_rows = (
+        _generate_chat_examples(recipes, rng, en_c["chat_culinary"], en_c["chat_off_topic"])
+        + _generate_recipe_examples(recipes, rng, en_c["generateRecipe"])
+        + _generate_optimize_examples(recipes, rng, en_c["optimizeRecipe"])
+        + _generate_ingredient_examples(recipes, synonym_table, rng, en_c["suggestFromIngredients"])
+        + _generate_trendy_examples(recipes, rng, en_c["trendyRecipes"])
     )
+    for row in en_rows:
+        row["language"] = "en"
+
+    bilingual_rows = generate_bilingual_examples(rng, ar_c, fr_c)
+    raw_rows = en_rows + bilingual_rows
 
     # Global deduplication across (task, user_prompts) before stratified splitting.
     unique_rows: list[dict[str, Any]] = []
@@ -859,9 +883,12 @@ def build_dataset(
             seen_keys.add(key)
             unique_rows.append(row)
 
-    buckets: dict[tuple[str, bool], list[dict[str, Any]]] = {}
+    buckets: dict[tuple[str, bool, str], list[dict[str, Any]]] = {}
     for row in unique_rows:
-        buckets.setdefault((row["task"], bool(row["is_off_topic"])), []).append(row)
+        buckets.setdefault(
+            (row["task"], bool(row["is_off_topic"]), row.get("language", "en")),
+            [],
+        ).append(row)
 
     splits: dict[str, list[dict[str, Any]]] = {"train": [], "val": [], "test": []}
     for _, bucket_rows in sorted(buckets.items()):
@@ -893,12 +920,14 @@ def build_dataset(
         )
 
     task_counts = Counter(r["task"] for rows in splits.values() for r in rows)
+    language_counts = Counter(r.get("language", "en") for rows in splits.values() for r in rows)
     off_topic_count = sum(1 for rows in splits.values() for r in rows if r["is_off_topic"])
 
     stats = {
         "total_examples": sum(len(v) for v in splits.values()),
         "splits": {k: len(v) for k, v in splits.items()},
         "task_counts": dict(sorted(task_counts.items())),
+        "language_counts": dict(sorted(language_counts.items())),
         "off_topic_refusals": off_topic_count,
         "validation": validation,
         "seed": seed,
@@ -911,12 +940,12 @@ def build_dataset(
 def build_arg_parser() -> argparse.ArgumentParser:
     """Create CLI argument parser for build_dataset."""
     parser = argparse.ArgumentParser(
-        description="Generate Chefly's multi-task culinary fine-tuning JSONL splits."
+        description="Generate Chefly's trilingual multi-task culinary fine-tuning JSONL splits."
     )
     parser.add_argument("--curated", type=Path, default=DEFAULT_CURATED_PATH)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--stats-output", type=Path, default=DEFAULT_STATS_OUTPUT)
-    parser.add_argument("--total-examples", type=int, default=2400)
+    parser.add_argument("--total-examples", type=int, default=3000)
     parser.add_argument("--seed", type=int, default=42)
     return parser
 

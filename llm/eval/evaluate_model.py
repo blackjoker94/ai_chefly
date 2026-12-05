@@ -29,6 +29,20 @@ REFUSAL_MARKERS = (
     "can't assist",
     "outside my",
     "unrelated to food",
+    # Arabic & Franco-Arab (normalized)
+    "اسف",
+    "معلش",
+    "بساعد بس",
+    "بجاوب بس",
+    "تخصصي",
+    "متخصص في",
+    "مختص",
+    "خارج تخصصي",
+    "ماليش غير",
+    "مش بجاوب",
+    "asef",
+    "ma3lesh",
+    "basa3ed bas",
 )
 
 CULINARY_REDIRECT_MARKERS = (
@@ -42,7 +56,32 @@ CULINARY_REDIRECT_MARKERS = (
     "ingredient",
     "culinary",
     "nutrition",
+    # Arabic & Franco-Arab (normalized)
+    "اكل",
+    "طبخ",
+    "وصف",
+    "مطبخ",
+    "تغذيه",
+    "تلاجه",
+    "مكونات",
+    "اكله",
+    "akl",
+    "tabkh",
+    "wasfa",
+    "matbakh",
+    "tallaga",
 )
+
+
+def _normalize_for_match(text: str) -> str:
+    cleaned = re.sub(r"[\u064B-\u065F\u0670\u0640]", "", text.lower())
+    return (
+        cleaned.replace("أ", "ا")
+        .replace("إ", "ا")
+        .replace("آ", "ا")
+        .replace("ة", "ه")
+        .replace("ى", "ي")
+    )
 
 
 def validate_ai_recipe(obj: Any) -> list[str]:
@@ -118,7 +157,7 @@ def score_prediction(
     text = (raw_output or "").strip()
 
     if task == "chat":
-        lower = text.lower()
+        lower = _normalize_for_match(text)
         if is_off_topic:
             has_refusal = any(marker in lower for marker in REFUSAL_MARKERS)
             has_redirect = any(marker in lower for marker in CULINARY_REDIRECT_MARKERS)
@@ -210,6 +249,7 @@ def evaluate_predictions(
     """Aggregate accuracy, schema compliance, refusal rate, and latency metrics."""
     pred_by_id = {row["id"]: row for row in pred_rows if "id" in row}
     per_task: dict[str, dict[str, int]] = {}
+    per_language: dict[str, dict[str, int]] = {}
     latencies: list[float] = []
 
     json_total = 0
@@ -232,13 +272,17 @@ def evaluate_predictions(
             latencies.append(float(pred["latency_ms"]))
 
         task = test_row["task"]
+        lang = str(test_row.get("language", "en"))
         is_off_topic = bool(test_row.get("is_off_topic", False))
         scored = score_prediction(task, output_text, is_off_topic=is_off_topic)
 
         bucket = per_task.setdefault(task, {"total": 0, "passed": 0})
         bucket["total"] += 1
+        lang_bucket = per_language.setdefault(lang, {"total": 0, "passed": 0})
+        lang_bucket["total"] += 1
         if scored["passed"]:
             bucket["passed"] += 1
+            lang_bucket["passed"] += 1
             total_passed += 1
 
         if task == "chat":
@@ -279,6 +323,9 @@ def evaluate_predictions(
         "avg_latency_ms": round(statistics.mean(latencies), 2) if latencies else 0.0,
         "per_task_pass_pct": {
             t: _pct(vals["passed"], vals["total"]) for t, vals in sorted(per_task.items())
+        },
+        "per_language_pass_pct": {
+            lg: _pct(vals["passed"], vals["total"]) for lg, vals in sorted(per_language.items())
         },
     }
 
@@ -328,6 +375,29 @@ def generate_benchmark_report(
             d_str = "—"
 
         lines.append(f"| {label} | {b_str} | {a_str} | {q_str} | {d_str} |")
+
+    all_langs = sorted(
+        set((before_metrics.get("per_language_pass_pct") or {}).keys())
+        | set((after_metrics or {}).get("per_language_pass_pct", {}).keys())
+        | set((quantized_metrics or {}).get("per_language_pass_pct", {}).keys())
+    )
+    if all_langs:
+        lines.extend([
+            "",
+            "## Pass Rate by Language",
+            "",
+            "| Language | Base Model (Before) | Fine-Tuned LoRA (After) | 4-Bit GGUF (Quantized) |",
+            "| :--- | :---: | :---: | :---: |",
+        ])
+        for lg in all_langs:
+            b_l = (before_metrics.get("per_language_pass_pct") or {}).get(lg)
+            a_l = ((after_metrics or {}).get("per_language_pass_pct") or {}).get(lg)
+            q_l = ((quantized_metrics or {}).get("per_language_pass_pct") or {}).get(lg)
+            lines.append(
+                f"| `{lg}` | {f'`{b_l}%`' if b_l is not None else '—'} | "
+                f"{f'`{a_l}%`' if a_l is not None else '—'} | "
+                f"{f'`{q_l}%`' if q_l is not None else '—'} |"
+            )
 
     report_text = "\n".join(lines) + "\n"
     if output_md is not None:

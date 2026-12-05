@@ -14,19 +14,26 @@ SCRIPTS_DIR = Path(__file__).resolve().parent
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from build_recipe_db import DEFAULT_DB_PATH, normalize_ingredient_query  # noqa: E402
+from build_recipe_db import (  # noqa: E402
+    DEFAULT_DB_PATH,
+    normalize_arabic_text,
+    normalize_ingredient_query,
+)
 
 FTS_RESERVED_KEYWORDS = {"AND", "OR", "NOT", "NEAR"}
 
 
 def sanitize_fts_query(raw_query: str, use_or: bool = False) -> str:
-    """Sanitize arbitrary user text into a safe SQLite FTS5 MATCH expression."""
-    cleaned = re.sub(r"[^0-9A-Za-z_ ]+", " ", raw_query)
-    tokens = [
-        tok
-        for tok in cleaned.split()
-        if tok and tok.upper() not in FTS_RESERVED_KEYWORDS
-    ]
+    """Sanitize EN, Arabic, or Franco text into a safe SQLite FTS5 MATCH expression."""
+    normalized = normalize_arabic_text(raw_query)
+    cleaned = re.sub(r"[^0-9A-Za-z_\u0600-\u06FF ]+", " ", normalized)
+    tokens: list[str] = []
+    for tok in cleaned.split():
+        if not tok or tok.upper() in FTS_RESERVED_KEYWORDS:
+            continue
+        if any("\u0600" <= ch <= "\u06FF" for ch in tok) and tok.startswith("ال") and len(tok) > 3:
+            tok = tok[2:]
+        tokens.append(tok)
     if not tokens:
         return ""
     separator = " OR " if use_or else " "
@@ -299,7 +306,11 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.command == "ingredients":
-            items = [part.strip() for part in args.items.split(",") if part.strip()]
+            items = [
+                part.strip()
+                for part in re.split(r"[,،]+|\s+و\s+", args.items)
+                if part.strip()
+            ]
             results = suggest_from_ingredients(
                 args.db, items, limit=args.limit, cuisine=args.cuisine
             )

@@ -1,18 +1,23 @@
 {
-  "total_examples": 2400,
+  "total_examples": 3000,
   "splits": {
-    "train": 2040,
-    "val": 180,
-    "test": 180
+    "train": 2556,
+    "val": 222,
+    "test": 222
   },
   "task_counts": {
-    "chat": 840,
-    "generateRecipe": 480,
-    "optimizeRecipe": 480,
-    "suggestFromIngredients": 360,
-    "trendyRecipes": 240
+    "chat": 1049,
+    "generateRecipe": 600,
+    "optimizeRecipe": 600,
+    "suggestFromIngredients": 449,
+    "trendyRecipes": 302
   },
-  "off_topic_refusals": 252,
+  "language_counts": {
+    "ar_eg": 750,
+    "en": 1950,
+    "franco": 300
+  },
+  "off_topic_refusals": 316,
   "validation": {
     "leakage_train_val": 0,
     "leakage_train_test": 0,
