@@ -1,0 +1,53 @@
+# Python & Jupyter
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+
+# Secrets & Environment Variables
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+hf_token.txt
+
+# Large ML Models & Exports (host on Hugging Face or GitHub Releases, not in Git)
+*.pt
+*.pth
+*.onnx
+*.gguf
+*.safetensors
+*.bin
+*.task
+*.tflite
+*.mlmodel
+*.h5
+*.ckpt
+
+# Datasets, Databases & Training Outputs
+*.db
+*.sqlite
+*.sqlite3
+*.parquet
+*.zip
+*.tar.gz
+rag/data/raw/
+vision/data/
+llm/data/raw/
+runs/
+wandb/
+outputs/
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
