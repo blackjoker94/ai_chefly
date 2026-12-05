@@ -1,0 +1,8 @@
+# Optional local Python dependencies for Phase 1 (`vision/`)
+# Note: `prepare_dataset.py` and all unit tests in `vision/tests/` run cleanly
+# on vanilla Python 3.10+ standard library without installing anything.
+# Full YOLOv8 training & TFLite export run on Google Colab's free T4 GPU.
+
+pyyaml>=6.0
+numpy>=1.26
+Pillow>=10.0
