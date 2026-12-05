@@ -1,0 +1,23 @@
+{
+  "total_examples": 2400,
+  "splits": {
+    "train": 2040,
+    "val": 180,
+    "test": 180
+  },
+  "task_counts": {
+    "chat": 840,
+    "generateRecipe": 480,
+    "optimizeRecipe": 480,
+    "suggestFromIngredients": 360,
+    "trendyRecipes": 240
+  },
+  "off_topic_refusals": 252,
+  "validation": {
+    "leakage_train_val": 0,
+    "leakage_train_test": 0,
+    "leakage_val_test": 0,
+    "schema_valid_pct": 100.0
+  },
+  "seed": 42
+}
