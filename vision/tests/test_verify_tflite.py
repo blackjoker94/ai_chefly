@@ -16,6 +16,7 @@ from verify_tflite import (  # noqa: E402
     decode_yolo_output,
     dequantize,
     non_max_suppression,
+    parse_input_shape,
 )
 
 
@@ -86,6 +87,14 @@ class VerifyTfliteTests(unittest.TestCase):
     def test_dequantize_applies_scale_and_zero_point(self) -> None:
         value = dequantize(raw_value=148, scale=0.00390625, zero_point=20)
         self.assertAlmostEqual(value, 0.5, places=6)
+
+    def test_parse_input_shape_supports_nhwc_and_nchw(self) -> None:
+        self.assertEqual(parse_input_shape([1, 640, 640, 3]), ("NHWC", 640, 640))
+        self.assertEqual(parse_input_shape([1, 3, 640, 640]), ("NCHW", 640, 640))
+        with self.assertRaises(ValueError):
+            parse_input_shape([2, 640, 640, 3])
+        with self.assertRaises(ValueError):
+            parse_input_shape([1, 640, 640, 4])
 
 
 if __name__ == "__main__":

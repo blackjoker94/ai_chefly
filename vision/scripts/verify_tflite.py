@@ -211,17 +211,28 @@ def _load_tflite_interpreter_class() -> Any:
     return None
 
 
+def parse_input_shape(shape: Sequence[int]) -> tuple[str, int, int]:
+    """Identify NHWC ``[1, H, W, 3]`` or NCHW ``[1, 3, H, W]`` input tensor layout."""
+    dims = [int(d) for d in shape]
+    if len(dims) != 4 or dims[0] != 1:
+        raise ValueError(f"Expected 4D input tensor with batch=1, got {dims}.")
+    if dims[3] == 3 and dims[1] > 3 and dims[2] > 3:
+        return "NHWC", dims[1], dims[2]
+    if dims[1] == 3 and dims[2] > 3 and dims[3] > 3:
+        return "NCHW", dims[2], dims[3]
+    raise ValueError(
+        f"Expected input tensor shape [1, H, W, 3] or [1, 3, H, W], got {dims}."
+    )
+
+
 def _prepare_input_tensor(
     image_path: Path | None,
     input_details: dict[str, Any],
 ) -> Any:
-    """Load and preprocess an image (or zero tensor if omitted) for TFLite inference."""
+    """Load and preprocess an image (or zero tensor if omitted) for TFLite/LiteRT inference."""
     import numpy as np  # imported lazily so core functions stay stdlib-only
 
-    shape = [int(dim) for dim in input_details["shape"]]
-    if len(shape) != 4 or shape[0] != 1 or shape[3] != 3:
-        raise ValueError(f"Expected input tensor shape [1, H, W, 3], got {shape}.")
-    height, width = shape[1], shape[2]
+    layout, height, width = parse_input_shape(input_details["shape"])
     dtype = input_details["dtype"]
 
     if image_path is None:
@@ -234,7 +245,10 @@ def _prepare_input_tensor(
         img = Image.open(image_path).convert("RGB").resize((width, height))
         arr = np.asarray(img, dtype=np.float32)[None, ...] / 255.0
 
-    if dtype == np.float32:
+    if layout == "NCHW":
+        arr = np.transpose(arr, (0, 3, 1, 2))
+
+    if np.dtype(dtype) == np.float32:
         return arr.astype(np.float32)
 
     scale, zero_point = input_details.get("quantization", (0.0, 0))
@@ -289,7 +303,8 @@ def verify_tflite_model(
     if str(output_details["dtype"]) != "float32" and scale and scale > 0:
         output_2d = (output_2d.astype("float32") - float(zero_point)) * float(scale)
 
-    input_size = int(input_details["shape"][1])
+    layout, height, width = parse_input_shape(input_details["shape"])
+    input_size = max(height, width)
     detections = decode_yolo_output(
         output_2d=output_2d.tolist(),
         labels=labels,
@@ -309,6 +324,7 @@ def verify_tflite_model(
         "within_size_budget": within_budget,
         "max_mb_budget": max_mb,
         "num_labels": len(labels),
+        "input_layout": layout,
         "input_shape": [int(x) for x in input_details["shape"]],
         "input_dtype": str(input_details["dtype"]),
         "output_shape": [int(x) for x in output_details["shape"]],
