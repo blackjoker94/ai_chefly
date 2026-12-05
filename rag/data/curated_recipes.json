@@ -1,0 +1,1412 @@
+[
+  {
+    "name": "Egyptian Koshari",
+    "description": "Egypt's beloved street-food comfort bowl layering spiced brown lentils, rice, pasta, crispy fried onions, and garlicky tomato vinegar sauce.",
+    "ingredients": [
+      "1 cup rice",
+      "1 cup brown lentils",
+      "1 cup elbow pasta",
+      "2 large onions, thinly sliced",
+      "4 cloves garlic, minced",
+      "400 g crushed tomatoes",
+      "1 can chickpeas, drained",
+      "3 tbsp olive oil",
+      "2 tbsp white vinegar",
+      "1 tsp ground cumin",
+      "1/2 tsp chili pepper flakes"
+    ],
+    "steps": [
+      "Fry sliced onions in olive oil over medium-high heat until deep golden and crisp, then drain on paper towels.",
+      "Boil brown lentils in salted water with cumin for 20 minutes until tender, and cook pasta separately until al dente.",
+      "Cook rice using 2 tablespoons of the onion-infused oil until fluffy.",
+      "Saute minced garlic in 1 tablespoon oil, add crushed tomatoes, vinegar, cumin, and simmer for 12 minutes.",
+      "Layer rice, lentils, pasta, chickpeas, tomato sauce, and crispy onions in bowls to serve."
+    ],
+    "cookingTimeMinutes": 45,
+    "difficulty": "Medium",
+    "cuisine": "Egyptian",
+    "tags": ["egyptian", "vegan", "budget-friendly", "street-food", "comfort"],
+    "is_trendy": true
+  },
+  {
+    "name": "Egyptian Molokhia with Chicken and Rice",
+    "description": "Silky, aromatic green molokhia stew finished with a sizzling garlic-coriander tasha, served alongside tender chicken and white rice.",
+    "ingredients": [
+      "500 g boneless chicken thighs",
+      "400 g finely minced molokhia leaves",
+      "6 cloves garlic, crushed",
+      "1 onion, quartered",
+      "1.5 cups white rice",
+      "2 tbsp butter",
+      "1 tbsp ground coriander",
+      "4 cups chicken broth",
+      "1/2 tsp salt"
+    ],
+    "steps": [
+      "Simmer chicken with quartered onion and salt in water for 25 minutes until tender, then strain and reserve 4 cups of broth.",
+      "Cook white rice with 1 tablespoon butter until tender and fluffy.",
+      "Bring reserved broth to a gentle simmer, stir in minced molokhia, and whisk smoothly for 4 minutes without letting it boil vigorously.",
+      "Melt remaining butter in a small skillet, sizzle crushed garlic with ground coriander until fragrant and golden, and pour immediately over the molokhia.",
+      "Serve hot molokhia over rice with browned chicken pieces."
+    ],
+    "cookingTimeMinutes": 40,
+    "difficulty": "Medium",
+    "cuisine": "Egyptian",
+    "tags": ["egyptian", "traditional", "high-protein", "comfort"],
+    "is_trendy": false
+  },
+  {
+    "name": "Egyptian Hawawshi",
+    "description": "Crispy oven-baked baladi pita pockets stuffed with juicy spiced ground beef, onion, bell pepper, and chili.",
+    "ingredients": [
+      "500 g ground beef",
+      "2 medium onions, finely grated",
+      "1 green bell pepper, finely diced",
+      "1 chili pepper, finely minced",
+      "3 cloves garlic, minced",
+      "4 rounds baladi bread",
+      "2 tbsp olive oil",
+      "1 tsp allspice",
+      "1 tsp ground cumin",
+      "1/2 tsp black pepper"
+    ],
+    "steps": [
+      "Mix ground beef, grated onion, diced bell pepper, minced chili, garlic, allspice, cumin, and black pepper thoroughly in a bowl.",
+      "Cut a pocket into each round of baladi bread and press an even layer of the seasoned meat mixture inside.",
+      "Brush both sides of each stuffed bread lightly with olive oil and wrap loosely in foil or parchment.",
+      "Bake at 210C for 22 minutes until the beef is cooked through and the pita turns crisp and golden."
+    ],
+    "cookingTimeMinutes": 30,
+    "difficulty": "Easy",
+    "cuisine": "Egyptian",
+    "tags": ["egyptian", "street-food", "high-protein", "oven"],
+    "is_trendy": true
+  },
+  {
+    "name": "Egyptian Fattah",
+    "description": "Festive Egyptian layered dish combining toasted bread, fluffy rice, tender beef, and tangy garlic-vinegar tomato sauce.",
+    "ingredients": [
+      "500 g stewing beef",
+      "1.5 cups rice",
+      "3 rounds toasted baladi bread, torn into pieces",
+      "5 cloves garlic, minced",
+      "400 g tomato sauce",
+      "3 tbsp white vinegar",
+      "2 tbsp butter",
+      "1 onion, halved",
+      "1/2 tsp black pepper"
+    ],
+    "steps": [
+      "Simmer beef with halved onion and black pepper until tender, reserving the rich beef broth.",
+      "Toast torn bread pieces with 1 tablespoon butter until crisp, then cook rice in beef broth.",
+      "Saute garlic in remaining butter, deglaze with vinegar, add tomato sauce, and simmer 10 minutes.",
+      "Moisten toasted bread with hot broth, layer rice on top, spoon over the garlic-tomato sauce, and crown with seared beef."
+    ],
+    "cookingTimeMinutes": 65,
+    "difficulty": "Hard",
+    "cuisine": "Egyptian",
+    "tags": ["egyptian", "festive", "traditional", "beef"],
+    "is_trendy": false
+  },
+  {
+    "name": "Classic Egyptian Shakshuka",
+    "description": "Eggs gently poached in a spiced skillet of tomatoes, caramelized onions, garlic, and bell peppers.",
+    "ingredients": [
+      "4 large eggs",
+      "4 ripe tomatoes, chopped",
+      "1 medium onion, diced",
+      "1 bell pepper, diced",
+      "3 cloves garlic, minced",
+      "2 tbsp olive oil",
+      "1 tsp ground cumin",
+      "1 tsp paprika",
+      "1/2 tsp chili pepper flakes"
+    ],
+    "steps": [
+      "Warm olive oil in a wide skillet and saute onion and bell pepper for 6 minutes until soft.",
+      "Stir in garlic, cumin, paprika, and chili flakes for 1 minute, then add chopped tomatoes and simmer 10 minutes until thick.",
+      "Make 4 shallow wells in the sauce and crack an egg into each well.",
+      "Cover the skillet and cook 5 minutes until egg whites are set and yolks remain softly runny."
+    ],
+    "cookingTimeMinutes": 25,
+    "difficulty": "Easy",
+    "cuisine": "Egyptian",
+    "tags": ["egyptian", "breakfast", "vegetarian", "quick", "skillet"],
+    "is_trendy": true
+  },
+  {
+    "name": "Ful Medames",
+    "description": "Creamy slow-simmered Egyptian fava beans dressed with bright lemon juice, olive oil, garlic, and cumin.",
+    "ingredients": [
+      "2 cans fava beans, with liquid",
+      "1 tomato, finely diced",
+      "1 small onion, finely diced",
+      "2 cloves garlic, minced",
+      "1 lemon, juiced",
+      "3 tbsp olive oil",
+      "1 tsp ground cumin",
+      "1 chili pepper, sliced"
+    ],
+    "steps": [
+      "Simmer fava beans with half their liquid over medium-low heat for 8 minutes, mashing roughly with a fork for a creamy texture.",
+      "Stir in minced garlic, lemon juice, and cumin.",
+      "Transfer to a serving bowl, top with diced tomato, onion, sliced chili, and a generous drizzle of olive oil."
+    ],
+    "cookingTimeMinutes": 15,
+    "difficulty": "Easy",
+    "cuisine": "Egyptian",
+    "tags": ["egyptian", "vegan", "breakfast", "budget-friendly", "quick"],
+    "is_trendy": false
+  },
+  {
+    "name": "Egyptian Taameya (Green Falafel)",
+    "description": "Crisp, herb-packed Egyptian fava bean patties studded with fresh parsley, garlic, onion, and toasted coriander.",
+    "ingredients": [
+      "2 cups dried split fava beans, soaked overnight",
+      "1 onion, quartered",
+      "4 cloves garlic",
+      "1 cup fresh parsley",
+      "1 tsp ground coriander",
+      "1 tsp ground cumin",
+      "1/2 tsp baking soda",
+      "3 tbsp olive oil"
+    ],
+    "steps": [
+      "Drain soaked fava beans well and blend with onion, garlic, parsley, cumin, and coriander until a coarse bright-green paste forms.",
+      "Stir in baking soda and let the mixture rest 15 minutes.",
+      "Shape into small flattened patties and pan-fry or air-fry in olive oil for 4 minutes per side until deeply crisp outside."
+    ],
+    "cookingTimeMinutes": 25,
+    "difficulty": "Medium",
+    "cuisine": "Egyptian",
+    "tags": ["egyptian", "vegan", "high-protein", "breakfast"],
+    "is_trendy": false
+  },
+  {
+    "name": "Egyptian Bamia (Okra Beef Stew)",
+    "description": "Tender braised beef and baby okra simmered in a rich garlic-tomato sauce brightened with fresh lemon.",
+    "ingredients": [
+      "450 g beef cubes",
+      "400 g okra, trimmed",
+      "400 g crushed tomatoes",
+      "1 onion, chopped",
+      "4 cloves garlic, minced",
+      "1 lemon, juiced",
+      "2 tbsp olive oil",
+      "1 tsp ground coriander"
+    ],
+    "steps": [
+      "Brown beef cubes in olive oil over medium-high heat, then saute chopped onion until translucent.",
+      "Pour in crushed tomatoes and 1 cup water; cover and simmer 30 minutes until beef is tender.",
+      "Add okra, garlic, and coriander, simmering another 15 minutes until okra is tender.",
+      "Finish with fresh lemon juice just before serving with warm bread or rice."
+    ],
+    "cookingTimeMinutes": 55,
+    "difficulty": "Medium",
+    "cuisine": "Egyptian",
+    "tags": ["egyptian", "stew", "high-protein", "comfort"],
+    "is_trendy": false
+  },
+  {
+    "name": "Mahshi (Stuffed Zucchini and Eggplant)",
+    "description": "Hollowed baby zucchini and eggplant filled with herbed tomato-spiced rice and simmered in savory broth.",
+    "ingredients": [
+      "4 zucchini, cored",
+      "4 small eggplants, cored",
+      "1.5 cups white rice",
+      "3 tomatoes, finely chopped",
+      "1 onion, finely grated",
+      "3 cloves garlic, minced",
+      "2 tbsp olive oil",
+      "1 tsp ground cumin"
+    ],
+    "steps": [
+      "Mix uncooked rinsed rice with chopped tomatoes, grated onion, garlic, olive oil, and cumin.",
+      "Fill cored zucchini and eggplants three-quarters full to leave room for the rice to expand.",
+      "Arrange upright in a pot, pour hot broth halfway up the sides, cover, and simmer gently for 35 minutes until rice is tender."
+    ],
+    "cookingTimeMinutes": 55,
+    "difficulty": "Hard",
+    "cuisine": "Egyptian",
+    "tags": ["egyptian", "vegan", "traditional", "dinner"],
+    "is_trendy": false
+  },
+  {
+    "name": "Macarona Bechamel",
+    "description": "Golden baked penne pasta layered with spiced minced beef and blanketed in creamy homemade bechamel cheese sauce.",
+    "ingredients": [
+      "400 g penne pasta",
+      "400 g ground beef",
+      "1 onion, finely diced",
+      "2 tbsp crushed tomatoes",
+      "3 tbsp butter",
+      "3 tbsp flour",
+      "3 cups milk",
+      "100 g shredded mozzarella cheese"
+    ],
+    "steps": [
+      "Boil penne pasta until just al dente and drain.",
+      "Brown ground beef with diced onion and crushed tomatoes for 10 minutes until savory and aromatic.",
+      "Whisk flour into melted butter for 2 minutes, gradually pour in warm milk, and stir until thick creamy bechamel forms.",
+      "Layer half the pasta, the spiced beef, remaining pasta, bechamel sauce, and cheese in a baking dish; bake at 200C for 25 minutes until golden."
+    ],
+    "cookingTimeMinutes": 50,
+    "difficulty": "Medium",
+    "cuisine": "Egyptian",
+    "tags": ["egyptian", "comfort", "pasta", "baked"],
+    "is_trendy": false
+  },
+  {
+    "name": "Sayadeya Spiced Fish and Rice",
+    "description": "Crispy pan-seared white fish fillets served over caramelized-onion and cumin-scented Egyptian brown rice.",
+    "ingredients": [
+      "500 g white fish fillets",
+      "1.5 cups rice",
+      "2 large onions, thinly sliced",
+      "3 cloves garlic, minced",
+      "1 lemon, juiced",
+      "3 tbsp olive oil",
+      "1.5 tsp ground cumin"
+    ],
+    "steps": [
+      "Marinate fish fillets with minced garlic, lemon juice, and half the cumin for 15 minutes.",
+      "Slowly caramelize sliced onions in 2 tablespoons olive oil until deep dark brown, add water and remaining cumin, and simmer 5 minutes.",
+      "Stir rice into the spiced onion broth, cover, and cook 18 minutes until fluffy.",
+      "Pan-sear marinated fish in remaining oil for 3 minutes per side until flaky and golden, then serve over rice."
+    ],
+    "cookingTimeMinutes": 40,
+    "difficulty": "Medium",
+    "cuisine": "Egyptian",
+    "tags": ["egyptian", "seafood", "dairy-free", "dinner"],
+    "is_trendy": false
+  },
+  {
+    "name": "Egyptian Mesakaa (Eggplant Moussaka)",
+    "description": "Roasted eggplant slices layered with sweet bell peppers and simmered in a bold garlic-vinegar tomato sauce.",
+    "ingredients": [
+      "2 large eggplants, sliced",
+      "2 bell peppers, sliced",
+      "400 g crushed tomatoes",
+      "4 cloves garlic, minced",
+      "1 chili pepper, sliced",
+      "3 tbsp olive oil",
+      "1 tbsp white vinegar",
+      "1 tsp ground cumin"
+    ],
+    "steps": [
+      "Brush eggplant and bell pepper slices with olive oil and roast at 210C for 20 minutes until golden and tender.",
+      "Saute garlic and chili in a pan, add vinegar, crushed tomatoes, and cumin, and simmer 10 minutes.",
+      "Nestle roasted eggplant and peppers into the tomato sauce and simmer together for 8 minutes before serving."
+    ],
+    "cookingTimeMinutes": 40,
+    "difficulty": "Easy",
+    "cuisine": "Egyptian",
+    "tags": ["egyptian", "vegan", "oven", "budget-friendly"],
+    "is_trendy": false
+  },
+  {
+    "name": "Shish Tawook Chicken Skewers",
+    "description": "Yogurt, lemon, and garlic-marinated chicken skewers grilled until juicy and lightly charred.",
+    "ingredients": [
+      "500 g chicken breast, cubed",
+      "1/2 cup plain yogurt",
+      "1 lemon, juiced",
+      "4 cloves garlic, minced",
+      "2 tbsp olive oil",
+      "1 bell pepper, cut into chunks",
+      "1 onion, cut into chunks",
+      "1 tsp paprika"
+    ],
+    "steps": [
+      "Whisk yogurt, lemon juice, garlic, olive oil, and paprika in a bowl and toss with chicken cubes for 20 minutes.",
+      "Thread chicken alternating with bell pepper and onion chunks onto skewers.",
+      "Grill or pan-sear over medium-high heat for 10 to 12 minutes, turning until charred and cooked through."
+    ],
+    "cookingTimeMinutes": 30,
+    "difficulty": "Easy",
+    "cuisine": "Middle Eastern",
+    "tags": ["middle-eastern", "high-protein", "grill", "chicken"],
+    "is_trendy": false
+  },
+  {
+    "name": "Street-Style Chicken Shawarma Wrap",
+    "description": "Warm spiced chicken strips wrapped in flatbread with crisp cucumber, tomato, lettuce, and garlicky yogurt sauce.",
+    "ingredients": [
+      "450 g chicken thighs, thinly sliced",
+      "1/2 cup yogurt",
+      "3 cloves garlic, minced",
+      "1 lemon, juiced",
+      "1 tomato, sliced",
+      "1 cucumber, sliced",
+      "2 leaves lettuce, shredded",
+      "4 flatbreads or pita bread",
+      "1 tsp ground cumin"
+    ],
+    "steps": [
+      "Toss sliced chicken with 2 tablespoons yogurt, lemon juice, half the garlic, and cumin.",
+      "Sear chicken in a hot skillet for 7 minutes until browned at the edges.",
+      "Mix remaining yogurt with remaining garlic for a quick garlic sauce.",
+      "Spread sauce on warm bread, layer chicken, tomato, cucumber, and lettuce, roll tightly, and toast briefly in the skillet."
+    ],
+    "cookingTimeMinutes": 20,
+    "difficulty": "Easy",
+    "cuisine": "Middle Eastern",
+    "tags": ["middle-eastern", "quick", "high-protein", "wrap"],
+    "is_trendy": false
+  },
+  {
+    "name": "Egyptian Kofta Kebab",
+    "description": "Juicy grilled minced beef skewers seasoned with grated onion, garlic, and warm spices.",
+    "ingredients": [
+      "500 g ground beef",
+      "1 onion, finely grated and squeezed",
+      "3 cloves garlic, minced",
+      "1/4 cup fresh parsley, finely chopped",
+      "1 tsp ground cumin",
+      "1 tsp paprika",
+      "1 tbsp olive oil"
+    ],
+    "steps": [
+      "Knead ground beef with squeezed grated onion, garlic, parsley, cumin, and paprika for 3 minutes until cohesive.",
+      "Press meat evenly around skewers into long cylinders.",
+      "Grill or broil on a lightly oiled pan for 10 minutes, turning regularly until browned and juicy."
+    ],
+    "cookingTimeMinutes": 25,
+    "difficulty": "Easy",
+    "cuisine": "Egyptian",
+    "tags": ["egyptian", "high-protein", "keto", "grill"],
+    "is_trendy": false
+  },
+  {
+    "name": "Shorbet Ads (Egyptian Red Lentil Soup)",
+    "description": "Velvety golden Egyptian red lentil soup simmered with carrots, tomatoes, garlic, and cumin, served with lemon.",
+    "ingredients": [
+      "1.5 cups red lentils, rinsed",
+      "2 carrots, chopped",
+      "1 potato, chopped",
+      "1 tomato, quartered",
+      "1 onion, chopped",
+      "3 cloves garlic",
+      "1 lemon, cut into wedges",
+      "1 tbsp olive oil",
+      "1 tsp ground cumin"
+    ],
+    "steps": [
+      "Saute onion, garlic, and carrots in olive oil for 4 minutes.",
+      "Add rinsed red lentils, potato, tomato, cumin, and 4 cups water; simmer 20 minutes until vegetables are soft.",
+      "Blend until silky smooth and serve hot with fresh lemon wedges."
+    ],
+    "cookingTimeMinutes": 30,
+    "difficulty": "Easy",
+    "cuisine": "Egyptian",
+    "tags": ["egyptian", "vegan", "soup", "budget-friendly", "comfort"],
+    "is_trendy": false
+  },
+  {
+    "name": "Roz Bel Laban (Egyptian Rice Pudding)",
+    "description": "Creamy slow-simmered Egyptian rice pudding infused with warm milk and butter for a comforting dessert.",
+    "ingredients": [
+      "1/2 cup short-grain white rice",
+      "4 cups whole milk",
+      "1/3 cup sugar",
+      "1 tbsp butter",
+      "1 tsp vanilla extract",
+      "1/2 tsp ground cinnamon"
+    ],
+    "steps": [
+      "Simmer rice in 1 cup water for 10 minutes until water is absorbed and rice begins to soften.",
+      "Pour in milk and sugar, cooking gently over low heat for 20 minutes while stirring often until thick and creamy.",
+      "Stir in butter and vanilla, ladle into bowls, chill, and dust with cinnamon."
+    ],
+    "cookingTimeMinutes": 35,
+    "difficulty": "Easy",
+    "cuisine": "Egyptian",
+    "tags": ["egyptian", "dessert", "vegetarian", "sweet"],
+    "is_trendy": false
+  },
+  {
+    "name": "Om Ali (Egyptian Bread Pudding)",
+    "description": "Warm baked Egyptian pastry pudding soaked in sweetened milk and butter until bubbly and golden on top.",
+    "ingredients": [
+      "200 g crisp puff pastry or toasted bread",
+      "3 cups whole milk",
+      "1/3 cup sugar",
+      "2 tbsp melted butter",
+      "1/4 cup heavy cream",
+      "1/2 tsp ground cinnamon"
+    ],
+    "steps": [
+      "Break crisp pastry or toasted bread into bite-sized shards inside a baking dish.",
+      "Whisk hot milk with sugar, melted butter, and cinnamon, then pour evenly over the pastry.",
+      "Spoon cream over the top and bake at 200C for 15 minutes until bubbling and golden brown."
+    ],
+    "cookingTimeMinutes": 25,
+    "difficulty": "Easy",
+    "cuisine": "Egyptian",
+    "tags": ["egyptian", "dessert", "vegetarian", "baked"],
+    "is_trendy": false
+  },
+  {
+    "name": "Baladi Salad with Grilled Chicken",
+    "description": "Crisp Egyptian cucumber, tomato, and onion baladi salad tossed in lemon-cumin dressing and topped with grilled chicken.",
+    "ingredients": [
+      "300 g chicken breast",
+      "2 cucumbers, diced",
+      "3 tomatoes, diced",
+      "1 small red onion, finely diced",
+      "1 bell pepper, diced",
+      "1 lemon, juiced",
+      "2 tbsp olive oil",
+      "1/2 tsp ground cumin"
+    ],
+    "steps": [
+      "Season chicken breast with cumin and half the olive oil, then sear 6 minutes per side until cooked through and slice.",
+      "Combine diced cucumber, tomato, red onion, and bell pepper in a bowl.",
+      "Whisk lemon juice, remaining olive oil, and cumin, toss with the salad, and top with warm chicken."
+    ],
+    "cookingTimeMinutes": 20,
+    "difficulty": "Easy",
+    "cuisine": "Egyptian",
+    "tags": ["egyptian", "healthy", "high-protein", "quick", "salad"],
+    "is_trendy": false
+  },
+  {
+    "name": "Quick Skillet Garlic Butter Cheese Bread",
+    "description": "Crispy pan-toasted bread brushed with garlic herb butter and topped with bubbling melted cheese.",
+    "ingredients": [
+      "4 thick slices bread",
+      "3 tbsp butter, softened",
+      "3 cloves garlic, minced",
+      "100 g shredded cheese",
+      "1 tbsp fresh parsley, chopped"
+    ],
+    "steps": [
+      "Mash softened butter with minced garlic and chopped parsley.",
+      "Spread garlic butter on both sides of bread slices and toast in a skillet until golden.",
+      "Top with shredded cheese, cover skillet for 2 minutes to melt, and serve hot."
+    ],
+    "cookingTimeMinutes": 10,
+    "difficulty": "Easy",
+    "cuisine": "International",
+    "tags": ["quick", "vegetarian", "snack", "bread"],
+    "is_trendy": false
+  },
+  {
+    "name": "Smash Burger Tacos",
+    "description": "Viral crispy skillet tacos made by smashing seasoned beef directly onto tortillas and topping with melted cheese and crisp lettuce.",
+    "ingredients": [
+      "400 g ground beef",
+      "6 small tortillas or flatbreads",
+      "6 slices cheddar cheese",
+      "1 cup shredded lettuce",
+      "1 tomato, diced",
+      "1/2 onion, finely diced",
+      "1 tbsp olive oil"
+    ],
+    "steps": [
+      "Press thin layers of seasoned ground beef directly onto one side of each tortilla.",
+      "Place meat-side down into a hot oiled skillet and press firmly for 3 minutes until deeply browned.",
+      "Flip, immediately top each patty with cheese for 1 minute to melt, then fold with lettuce, tomato, and onion."
+    ],
+    "cookingTimeMinutes": 15,
+    "difficulty": "Easy",
+    "cuisine": "American",
+    "tags": ["trendy", "viral", "quick", "high-protein"],
+    "is_trendy": true
+  },
+  {
+    "name": "Crispy Rice Salmon Bowl",
+    "description": "Golden pan-crisped rice squares paired with flaky soy-glazed salmon, fresh cucumber, and chili drizzle.",
+    "ingredients": [
+      "350 g salmon fish fillets",
+      "1.5 cups cooked rice",
+      "1 cucumber, thinly sliced",
+      "2 tbsp soy sauce",
+      "2 tbsp olive oil",
+      "1 chili pepper, sliced",
+      "1 lemon, wedged"
+    ],
+    "steps": [
+      "Press cooked rice firmly into a skillet with 1 tablespoon oil and fry undisturbed 6 minutes until a golden crust forms.",
+      "Sear salmon fillets in remaining oil for 4 minutes per side, brushing with soy sauce in the last minute.",
+      "Serve crispy rice in bowls topped with flaked salmon, sliced cucumber, chili, and fresh lemon juice."
+    ],
+    "cookingTimeMinutes": 22,
+    "difficulty": "Medium",
+    "cuisine": "Fusion",
+    "tags": ["trendy", "viral", "seafood", "high-protein"],
+    "is_trendy": true
+  },
+  {
+    "name": "Garlic Butter Steak Bites",
+    "description": "Juicy caramelized beef steak cubes seared in a hot skillet and basted with rich garlic herb butter.",
+    "ingredients": [
+      "500 g beef steak, cut into cubes",
+      "3 tbsp butter",
+      "5 cloves garlic, minced",
+      "1 tbsp olive oil",
+      "1 tbsp fresh parsley, chopped",
+      "1/2 tsp black pepper"
+    ],
+    "steps": [
+      "Pat beef cubes dry, season with black pepper, and sear in smoking-hot olive oil for 3 minutes without crowding.",
+      "Lower heat, drop in butter and minced garlic, and toss for 90 seconds until garlic is fragrant.",
+      "Garnish with chopped parsley and serve immediately."
+    ],
+    "cookingTimeMinutes": 12,
+    "difficulty": "Easy",
+    "cuisine": "International",
+    "tags": ["trendy", "quick", "high-protein", "keto"],
+    "is_trendy": true
+  },
+  {
+    "name": "Spicy Garlic Tomato Rigatoni",
+    "description": "Al dente rigatoni pasta tossed in a glossy, spicy caramelized garlic and tomato cream sauce.",
+    "ingredients": [
+      "350 g rigatoni pasta",
+      "400 g crushed tomatoes",
+      "4 cloves garlic, minced",
+      "1 small onion, finely chopped",
+      "1/2 cup heavy cream",
+      "50 g parmesan cheese",
+      "2 tbsp olive oil",
+      "1/2 tsp chili pepper flakes"
+    ],
+    "steps": [
+      "Boil rigatoni in salted water until al dente, reserving 1/2 cup pasta water.",
+      "Saute onion, garlic, and chili flakes in olive oil until fragrant, then stir in crushed tomatoes and simmer 10 minutes.",
+      "Whisk in heavy cream, toss with rigatoni, parmesan, and splashes of pasta water until glossy."
+    ],
+    "cookingTimeMinutes": 25,
+    "difficulty": "Easy",
+    "cuisine": "Italian",
+    "tags": ["trendy", "pasta", "vegetarian", "comfort"],
+    "is_trendy": true
+  },
+  {
+    "name": "Creamy Garlic Sun-Tomato Chicken (Marry Me Chicken)",
+    "description": "Pan-seared chicken breasts simmered in a rich garlic, tomato, and parmesan cream sauce.",
+    "ingredients": [
+      "500 g chicken breast",
+      "3 tomatoes, finely chopped",
+      "4 cloves garlic, minced",
+      "1/2 cup heavy cream",
+      "50 g parmesan cheese",
+      "2 tbsp olive oil",
+      "1 tbsp butter",
+      "1 cup fresh spinach"
+    ],
+    "steps": [
+      "Sear seasoned chicken breasts in olive oil and butter for 5 minutes per side until golden; transfer to a plate.",
+      "Saute garlic and chopped tomatoes for 4 minutes until jammy.",
+      "Stir in cream, parmesan, and spinach, then return chicken and simmer 5 minutes until sauce thickens."
+    ],
+    "cookingTimeMinutes": 25,
+    "difficulty": "Easy",
+    "cuisine": "International",
+    "tags": ["trendy", "high-protein", "chicken", "dinner"],
+    "is_trendy": true
+  },
+  {
+    "name": "High-Protein Yogurt Egg Wrap",
+    "description": "Soft flatbread rolled with fluffy scrambled eggs, creamy yogurt spread, fresh spinach, and tomatoes for a fast protein boost.",
+    "ingredients": [
+      "3 large eggs",
+      "3 tbsp thick plain yogurt",
+      "1 cup fresh spinach",
+      "1 tomato, diced",
+      "30 g shredded cheese",
+      "2 flatbreads or tortillas",
+      "1 tsp butter"
+    ],
+    "steps": [
+      "Scramble eggs with spinach in melted butter for 3 minutes until soft and fluffy.",
+      "Spread plain yogurt across warm flatbreads, layer scrambled eggs, diced tomato, and cheese.",
+      "Roll tightly and toast seam-side down for 1 minute."
+    ],
+    "cookingTimeMinutes": 10,
+    "difficulty": "Easy",
+    "cuisine": "International",
+    "tags": ["trendy", "high-protein", "quick", "breakfast", "vegetarian"],
+    "is_trendy": true
+  },
+  {
+    "name": "Korean-Style Spicy Garlic Egg Fried Rice",
+    "description": "Sizzling skillet fried rice tossed with caramelized garlic, chili, eggs, and crispy toasted edges.",
+    "ingredients": [
+      "2 cups cooked white rice",
+      "3 large eggs",
+      "5 cloves garlic, thinly sliced",
+      "1 onion, diced",
+      "1 carrot, finely diced",
+      "1 chili pepper, minced",
+      "2 tbsp soy sauce",
+      "2 tbsp olive oil"
+    ],
+    "steps": [
+      "Saute garlic, onion, carrot, and chili in hot oil for 4 minutes until fragrant.",
+      "Push vegetables aside, scramble 2 eggs in the pan, then toss in cold cooked rice and soy sauce over high heat.",
+      "Top with the final fried egg and serve sizzling hot."
+    ],
+    "cookingTimeMinutes": 15,
+    "difficulty": "Easy",
+    "cuisine": "Asian",
+    "tags": ["trendy", "quick", "budget-friendly", "fried-rice"],
+    "is_trendy": true
+  },
+  {
+    "name": "Honey Garlic Glazed Chicken Bites",
+    "description": "Tender pan-seared chicken bites coated in a sticky, savory-sweet garlic lemon glaze.",
+    "ingredients": [
+      "500 g chicken breast, cubed",
+      "5 cloves garlic, minced",
+      "3 tbsp honey",
+      "2 tbsp soy sauce",
+      "1/2 lemon, juiced",
+      "1 tbsp butter",
+      "1 tbsp olive oil"
+    ],
+    "steps": [
+      "Sear chicken cubes in olive oil for 6 minutes until golden and cooked through.",
+      "Add butter and minced garlic for 45 seconds, then pour in honey, soy sauce, and lemon juice.",
+      "Simmer 3 minutes while tossing until the glaze thickens and coats every piece."
+    ],
+    "cookingTimeMinutes": 15,
+    "difficulty": "Easy",
+    "cuisine": "International",
+    "tags": ["trendy", "quick", "high-protein", "chicken"],
+    "is_trendy": true
+  },
+  {
+    "name": "Baked Feta and Cherry Tomato Pasta",
+    "description": "Viral one-pan roasted feta cheese and blistered tomatoes mashed with garlic into an instant creamy pasta sauce.",
+    "ingredients": [
+      "300 g pasta",
+      "200 g block feta cheese",
+      "500 g tomatoes, halved",
+      "4 cloves garlic, crushed",
+      "3 tbsp olive oil",
+      "1/2 tsp chili pepper flakes"
+    ],
+    "steps": [
+      "Place feta cheese in the center of a baking dish surrounded by tomatoes, garlic, olive oil, and chili flakes.",
+      "Bake at 200C for 28 minutes until tomatoes burst and feta softens.",
+      "Meanwhile boil pasta, then mash the roasted tomatoes and feta together and toss with hot pasta."
+    ],
+    "cookingTimeMinutes": 32,
+    "difficulty": "Easy",
+    "cuisine": "Mediterranean",
+    "tags": ["trendy", "viral", "vegetarian", "pasta"],
+    "is_trendy": true
+  },
+  {
+    "name": "Sheet-Pan Chicken Shawarma and Potatoes",
+    "description": "One-tray roasted spiced chicken thighs, crispy potato wedges, bell peppers, and onions.",
+    "ingredients": [
+      "500 g chicken thighs, sliced",
+      "3 medium potatoes, wedged",
+      "1 bell pepper, sliced",
+      "1 red onion, wedged",
+      "4 cloves garlic, minced",
+      "1 lemon, juiced",
+      "3 tbsp olive oil",
+      "1 tsp ground cumin"
+    ],
+    "steps": [
+      "Toss chicken, potatoes, bell pepper, and onion on a large baking sheet with olive oil, garlic, lemon juice, and cumin.",
+      "Roast at 215C for 28 minutes, tossing halfway, until potatoes are crisp and chicken is caramelized."
+    ],
+    "cookingTimeMinutes": 35,
+    "difficulty": "Easy",
+    "cuisine": "Middle Eastern",
+    "tags": ["trendy", "sheet-pan", "high-protein", "dinner"],
+    "is_trendy": true
+  },
+  {
+    "name": "Viral Garlic Chili Cucumber Salad",
+    "description": "Crisp chilled cucumber ribbons tossed with smashed garlic, chili pepper, lemon, and soy dressing.",
+    "ingredients": [
+      "2 large cucumbers, thinly sliced",
+      "3 cloves garlic, minced",
+      "1 chili pepper, finely sliced",
+      "1 lemon, juiced",
+      "1 tbsp soy sauce",
+      "1 tbsp olive oil"
+    ],
+    "steps": [
+      "Slice cucumbers into thin ribbons or bite-sized rounds in a bowl.",
+      "Whisk garlic, chili, lemon juice, soy sauce, and olive oil together.",
+      "Toss dressing through the cucumbers and chill 5 minutes before serving."
+    ],
+    "cookingTimeMinutes": 8,
+    "difficulty": "Easy",
+    "cuisine": "Asian",
+    "tags": ["trendy", "viral", "vegan", "quick", "salad"],
+    "is_trendy": true
+  },
+  {
+    "name": "Banana Oat Pancakes",
+    "description": "Naturally sweet 4-ingredient breakfast pancakes made with ripe bananas, eggs, milk, and oats.",
+    "ingredients": [
+      "2 ripe bananas",
+      "2 large eggs",
+      "1 cup rolled oats",
+      "1/4 cup milk",
+      "1 tbsp butter",
+      "1/2 cup sliced strawberries"
+    ],
+    "steps": [
+      "Blend bananas, eggs, oats, and milk until a smooth batter forms.",
+      "Melt butter in a nonstick skillet over medium heat and pour small rounds of batter.",
+      "Cook 2 minutes per side until golden and serve topped with sliced strawberries."
+    ],
+    "cookingTimeMinutes": 15,
+    "difficulty": "Easy",
+    "cuisine": "International",
+    "tags": ["trendy", "breakfast", "healthy", "quick", "sweet"],
+    "is_trendy": true
+  },
+  {
+    "name": "10-Minute Tomato Garlic Egg Scramble",
+    "description": "Savory soft-scrambled eggs folded with sweet sauteed tomatoes, onion, and garlic.",
+    "ingredients": [
+      "4 large eggs",
+      "2 tomatoes, diced",
+      "1 small onion, diced",
+      "2 cloves garlic, minced",
+      "1 tbsp butter"
+    ],
+    "steps": [
+      "Melt butter in a skillet and saute onion and garlic 3 minutes until soft.",
+      "Add diced tomatoes and cook 2 minutes until slightly softened.",
+      "Pour in whisked eggs and stir gently over medium-low heat until softly set."
+    ],
+    "cookingTimeMinutes": 10,
+    "difficulty": "Easy",
+    "cuisine": "International",
+    "tags": ["quick", "breakfast", "vegetarian", "budget-friendly"],
+    "is_trendy": false
+  },
+  {
+    "name": "20-Minute One-Pan Garlic Chicken and Rice",
+    "description": "Tender seasoned chicken bites cooked alongside aromatic garlic rice in a single skillet.",
+    "ingredients": [
+      "400 g chicken breast, cubed",
+      "1 cup rice",
+      "4 cloves garlic, minced",
+      "1 onion, diced",
+      "2 cups chicken broth",
+      "2 tbsp olive oil"
+    ],
+    "steps": [
+      "Sear chicken cubes in olive oil for 5 minutes until golden, then stir in onion and garlic for 2 minutes.",
+      "Add rinsed rice and broth, bring to a simmer, cover, and cook 14 minutes until rice absorbs the liquid."
+    ],
+    "cookingTimeMinutes": 22,
+    "difficulty": "Easy",
+    "cuisine": "International",
+    "tags": ["quick", "one-pan", "high-protein", "chicken"],
+    "is_trendy": false
+  },
+  {
+    "name": "15-Minute Garlic Tomato Pasta",
+    "description": "Speedy weeknight pasta coated in bright olive oil, sweet blistered tomatoes, and golden garlic.",
+    "ingredients": [
+      "300 g spaghetti pasta",
+      "4 ripe tomatoes, chopped",
+      "5 cloves garlic, thinly sliced",
+      "3 tbsp olive oil",
+      "40 g grated parmesan cheese"
+    ],
+    "steps": [
+      "Boil pasta in salted water until al dente, saving a splash of pasta water.",
+      "Warm olive oil and gently sizzle garlic 2 minutes, then add chopped tomatoes and simmer 6 minutes.",
+      "Toss hot pasta into the skillet with pasta water and grated cheese until coated."
+    ],
+    "cookingTimeMinutes": 15,
+    "difficulty": "Easy",
+    "cuisine": "Italian",
+    "tags": ["quick", "vegan-option", "pasta", "budget-friendly"],
+    "is_trendy": false
+  },
+  {
+    "name": "Cheesy Garlic Chicken Pasta",
+    "description": "Comforting pasta tossed with pan-seared chicken strips, garlic butter, milk, and melted cheese.",
+    "ingredients": [
+      "300 g penne pasta",
+      "350 g chicken breast, sliced",
+      "4 cloves garlic, minced",
+      "1 cup milk",
+      "100 g shredded cheese",
+      "2 tbsp butter"
+    ],
+    "steps": [
+      "Boil pasta until al dente and drain.",
+      "Sear chicken slices in 1 tablespoon butter 6 minutes until cooked, then set aside.",
+      "Saute garlic in remaining butter, pour in milk and shredded cheese to make a smooth sauce, and toss with pasta and chicken."
+    ],
+    "cookingTimeMinutes": 22,
+    "difficulty": "Easy",
+    "cuisine": "International",
+    "tags": ["comfort", "high-protein", "pasta", "chicken"],
+    "is_trendy": false
+  },
+  {
+    "name": "Spanish-Style Potato and Onion Omelette",
+    "description": "Hearty golden egg omelette packed with tender pan-fried potatoes and sweet onions.",
+    "ingredients": [
+      "5 large eggs",
+      "2 medium potatoes, thinly sliced",
+      "1 onion, thinly sliced",
+      "3 tbsp olive oil",
+      "1/2 tsp salt"
+    ],
+    "steps": [
+      "Cook thinly sliced potatoes and onion gently in olive oil for 12 minutes until tender.",
+      "Whisk eggs with salt, fold in the warm potatoes and onion, and pour back into the skillet.",
+      "Cook 5 minutes on low heat, flip carefully using a plate, and cook 3 minutes until set."
+    ],
+    "cookingTimeMinutes": 22,
+    "difficulty": "Medium",
+    "cuisine": "Mediterranean",
+    "tags": ["vegetarian", "budget-friendly", "breakfast", "dinner"],
+    "is_trendy": false
+  },
+  {
+    "name": "Garlic Herb Roasted Chicken and Carrots",
+    "description": "Juicy roasted chicken breasts alongside caramelized sweet carrots, potatoes, and whole garlic cloves.",
+    "ingredients": [
+      "500 g chicken breast",
+      "3 carrots, cut into batons",
+      "2 potatoes, cubed",
+      "6 cloves garlic",
+      "2 tbsp olive oil",
+      "1 lemon, sliced"
+    ],
+    "steps": [
+      "Toss carrots, potatoes, and garlic on a baking tray with 1 tablespoon olive oil and roast at 205C for 12 minutes.",
+      "Add chicken breasts rubbed with remaining oil and top with lemon slices; roast 20 minutes more until cooked through."
+    ],
+    "cookingTimeMinutes": 35,
+    "difficulty": "Easy",
+    "cuisine": "International",
+    "tags": ["healthy", "sheet-pan", "high-protein", "dairy-free"],
+    "is_trendy": false
+  },
+  {
+    "name": "Broccoli Cheddar Rice Skillet",
+    "description": "Creamy one-pot rice dish loaded with tender green broccoli florets, garlic, and melted cheddar cheese.",
+    "ingredients": [
+      "1 cup rice",
+      "2 cups broccoli florets",
+      "1 onion, diced",
+      "2 cloves garlic, minced",
+      "100 g cheddar cheese, shredded",
+      "1/2 cup milk",
+      "1 tbsp butter"
+    ],
+    "steps": [
+      "Saute onion and garlic in butter, add rice and 2 cups water, cover, and simmer 12 minutes.",
+      "Scatter broccoli florets on top, cover 5 minutes until bright green and tender.",
+      "Stir in milk and cheddar cheese until creamy and melted."
+    ],
+    "cookingTimeMinutes": 22,
+    "difficulty": "Easy",
+    "cuisine": "American",
+    "tags": ["vegetarian", "one-pan", "comfort", "cheese"],
+    "is_trendy": false
+  },
+  {
+    "name": "Creamy Spinach Mushroom Pasta",
+    "description": "Earthy golden mushrooms and wilted spinach tossed with pasta in a light garlic-milk cheese sauce.",
+    "ingredients": [
+      "300 g pasta",
+      "250 g mushrooms, sliced",
+      "2 cups fresh spinach",
+      "3 cloves garlic, minced",
+      "1 cup milk",
+      "60 g parmesan cheese",
+      "2 tbsp butter"
+    ],
+    "steps": [
+      "Boil pasta until al dente while browning sliced mushrooms in butter over medium-high heat.",
+      "Add garlic and spinach until wilted, then pour in milk and parmesan cheese.",
+      "Simmer 3 minutes and toss with hot pasta."
+    ],
+    "cookingTimeMinutes": 20,
+    "difficulty": "Easy",
+    "cuisine": "Italian",
+    "tags": ["vegetarian", "quick", "pasta", "dinner"],
+    "is_trendy": false
+  },
+  {
+    "name": "Stuffed Bell Peppers with Beef and Rice",
+    "description": "Sweet roasted bell peppers brimming with savory minced beef, rice, onion, and tomato sauce.",
+    "ingredients": [
+      "4 bell peppers, halved and seeded",
+      "400 g ground beef",
+      "1 cup cooked rice",
+      "1 onion, diced",
+      "1 cup crushed tomatoes",
+      "2 cloves garlic, minced",
+      "1 tbsp olive oil"
+    ],
+    "steps": [
+      "Brown ground beef with onion and garlic, then stir in cooked rice and half the crushed tomatoes.",
+      "Pack filling into bell pepper halves, spoon remaining tomatoes over top, and bake covered at 195C for 30 minutes."
+    ],
+    "cookingTimeMinutes": 45,
+    "difficulty": "Medium",
+    "cuisine": "Mediterranean",
+    "tags": ["high-protein", "baked", "gluten-free", "dinner"],
+    "is_trendy": false
+  },
+  {
+    "name": "Garlic Lemon Butter Pan-Seared Fish",
+    "description": "Flaky pan-seared fish fillets basted in bubbling lemon-garlic butter, ready in 12 minutes.",
+    "ingredients": [
+      "450 g white fish fillets",
+      "2 tbsp butter",
+      "3 cloves garlic, minced",
+      "1 lemon, juiced",
+      "1 tbsp olive oil",
+      "1 tbsp parsley, chopped"
+    ],
+    "steps": [
+      "Pat fish fillets dry and sear in hot olive oil for 3 minutes per side.",
+      "Drop butter and minced garlic into the skillet, squeeze in lemon juice, and spoon sauce over fish for 1 minute.",
+      "Top with chopped parsley and serve with rice or salad."
+    ],
+    "cookingTimeMinutes": 12,
+    "difficulty": "Easy",
+    "cuisine": "Mediterranean",
+    "tags": ["quick", "seafood", "keto", "high-protein"],
+    "is_trendy": false
+  },
+  {
+    "name": "Mushroom and Cheese Omelette",
+    "description": "Fluffy three-egg omelette stuffed with savory garlic-butter mushrooms and melted cheese.",
+    "ingredients": [
+      "3 large eggs",
+      "150 g mushrooms, sliced",
+      "50 g shredded cheese",
+      "1 clove garlic, minced",
+      "1 tbsp butter"
+    ],
+    "steps": [
+      "Saute sliced mushrooms and garlic in half the butter until browned, then set aside.",
+      "Melt remaining butter, pour in beaten eggs, and tilt pan until softly set.",
+      "Fill one half with mushrooms and cheese, fold over, and cook 1 minute until melted."
+    ],
+    "cookingTimeMinutes": 10,
+    "difficulty": "Easy",
+    "cuisine": "French",
+    "tags": ["quick", "breakfast", "vegetarian", "keto"],
+    "is_trendy": false
+  },
+  {
+    "name": "Zucchini Tomato Garlic Stir-Fry",
+    "description": "Light, colorful skillet sauté of crisp-tender zucchini, sweet tomatoes, onion, and corn.",
+    "ingredients": [
+      "2 medium zucchini, sliced",
+      "2 tomatoes, chopped",
+      "1 cup sweet corn",
+      "1 onion, sliced",
+      "3 cloves garlic, minced",
+      "2 tbsp olive oil"
+    ],
+    "steps": [
+      "Saute onion and garlic in olive oil for 3 minutes.",
+      "Add zucchini and sweet corn; stir-fry over high heat for 5 minutes until lightly charred.",
+      "Fold in chopped tomatoes for 2 minutes and serve hot."
+    ],
+    "cookingTimeMinutes": 12,
+    "difficulty": "Easy",
+    "cuisine": "Mediterranean",
+    "tags": ["vegan", "quick", "healthy", "low-calorie"],
+    "is_trendy": false
+  },
+  {
+    "name": "Eggplant and Chickpea Tomato Curry",
+    "description": "Hearty vegan stew of tender eggplant cubes, chickpeas, tomatoes, garlic, and warming cumin.",
+    "ingredients": [
+      "2 eggplants, cubed",
+      "1 can chickpeas, drained",
+      "400 g crushed tomatoes",
+      "1 onion, diced",
+      "3 cloves garlic, minced",
+      "2 tbsp olive oil",
+      "1 tsp ground cumin"
+    ],
+    "steps": [
+      "Brown eggplant cubes in olive oil for 6 minutes, then add onion, garlic, and cumin.",
+      "Stir in crushed tomatoes and chickpeas and simmer 15 minutes until thick and rich."
+    ],
+    "cookingTimeMinutes": 25,
+    "difficulty": "Easy",
+    "cuisine": "International",
+    "tags": ["vegan", "budget-friendly", "dinner", "dairy-free"],
+    "is_trendy": false
+  },
+  {
+    "name": "Chicken, Broccoli and Carrot Stir-Fry",
+    "description": "Crisp broccoli, sweet carrots, and tender chicken strips glazed in a quick garlic soy sauce over rice.",
+    "ingredients": [
+      "400 g chicken breast, sliced",
+      "2 cups broccoli florets",
+      "2 carrots, thinly sliced",
+      "3 cloves garlic, minced",
+      "2 tbsp soy sauce",
+      "2 tbsp olive oil",
+      "1 cup cooked rice"
+    ],
+    "steps": [
+      "Stir-fry chicken slices in hot olive oil for 5 minutes until cooked, then transfer out.",
+      "Cook broccoli, carrots, and garlic in the same pan with 2 tablespoons water for 4 minutes.",
+      "Return chicken, splash in soy sauce, toss 1 minute, and serve over warm rice."
+    ],
+    "cookingTimeMinutes": 18,
+    "difficulty": "Easy",
+    "cuisine": "Asian",
+    "tags": ["quick", "high-protein", "healthy", "dairy-free"],
+    "is_trendy": false
+  },
+  {
+    "name": "Crispy Garlic Roasted Potatoes",
+    "description": "Golden oven-roasted potato cubes tossed in olive oil, garlic, and paprika with crisp edges.",
+    "ingredients": [
+      "4 large potatoes, cubed",
+      "4 cloves garlic, minced",
+      "3 tbsp olive oil",
+      "1 tsp paprika",
+      "1/2 tsp salt"
+    ],
+    "steps": [
+      "Toss potato cubes with olive oil, paprika, and salt on a baking sheet.",
+      "Roast at 220C for 28 minutes, tossing halfway.",
+      "Toss with minced garlic in the final 3 minutes until fragrant and crispy."
+    ],
+    "cookingTimeMinutes": 32,
+    "difficulty": "Easy",
+    "cuisine": "International",
+    "tags": ["vegan", "budget-friendly", "side", "gluten-free"],
+    "is_trendy": false
+  },
+  {
+    "name": "Mediterranean Chicken Lettuce Wraps",
+    "description": "Fresh crunchy lettuce cups filled with spiced diced chicken, cucumber, tomato, and lemon-yogurt drizzle.",
+    "ingredients": [
+      "350 g chicken breast, diced",
+      "6 large lettuce leaves",
+      "1 cucumber, diced",
+      "2 tomatoes, diced",
+      "1/3 cup plain yogurt",
+      "1 lemon, juiced",
+      "1 tbsp olive oil"
+    ],
+    "steps": [
+      "Sear diced chicken in olive oil with half the lemon juice for 7 minutes until cooked.",
+      "Whisk yogurt with remaining lemon juice.",
+      "Spoon chicken, cucumber, and tomato into crisp lettuce cups and drizzle with lemon yogurt."
+    ],
+    "cookingTimeMinutes": 15,
+    "difficulty": "Easy",
+    "cuisine": "Mediterranean",
+    "tags": ["low-carb", "high-protein", "quick", "healthy"],
+    "is_trendy": false
+  },
+  {
+    "name": "Creamy Corn and Potato Chowder",
+    "description": "Comforting velvety soup loaded with sweet corn kernels, tender potatoes, onions, garlic, and milk.",
+    "ingredients": [
+      "2 cups sweet corn",
+      "2 medium potatoes, diced",
+      "1 onion, diced",
+      "2 cloves garlic, minced",
+      "2 cups milk",
+      "1 tbsp butter",
+      "1 cup vegetable broth"
+    ],
+    "steps": [
+      "Saute onion and garlic in butter for 4 minutes, then add diced potatoes and broth; simmer 12 minutes.",
+      "Add sweet corn and milk, simmer 6 minutes, and lightly mash a few potatoes to thicken."
+    ],
+    "cookingTimeMinutes": 25,
+    "difficulty": "Easy",
+    "cuisine": "American",
+    "tags": ["vegetarian", "soup", "comfort", "budget-friendly"],
+    "is_trendy": false
+  },
+  {
+    "name": "Beef and Bell Pepper Rice Bowl",
+    "description": "Fast skillet-seared ground beef with colorful bell peppers, onion, and garlic served over steamed rice.",
+    "ingredients": [
+      "400 g ground beef",
+      "2 bell peppers, sliced",
+      "1 onion, sliced",
+      "3 cloves garlic, minced",
+      "1.5 cups cooked rice",
+      "2 tbsp soy sauce",
+      "1 tbsp olive oil"
+    ],
+    "steps": [
+      "Brown ground beef in olive oil for 6 minutes until cooked through.",
+      "Add sliced bell peppers, onion, and garlic; stir-fry 5 minutes until crisp-tender.",
+      "Splash in soy sauce and serve warm over cooked rice."
+    ],
+    "cookingTimeMinutes": 18,
+    "difficulty": "Easy",
+    "cuisine": "International",
+    "tags": ["quick", "high-protein", "dairy-free", "dinner"],
+    "is_trendy": false
+  },
+  {
+    "name": "Baked Zucchini and Cheese Frittata",
+    "description": "Fluffy oven-baked egg frittata studded with tender zucchini slices, onion, and melted cheese.",
+    "ingredients": [
+      "6 large eggs",
+      "1 medium zucchini, thinly sliced",
+      "1 small onion, diced",
+      "70 g shredded cheese",
+      "1/4 cup milk",
+      "1 tbsp olive oil"
+    ],
+    "steps": [
+      "Saute zucchini and onion in an oven-safe skillet with olive oil for 5 minutes.",
+      "Whisk eggs with milk and cheese, pour over vegetables, and bake at 190C for 15 minutes until golden and puffed."
+    ],
+    "cookingTimeMinutes": 22,
+    "difficulty": "Easy",
+    "cuisine": "Italian",
+    "tags": ["vegetarian", "high-protein", "breakfast", "gluten-free"],
+    "is_trendy": false
+  },
+  {
+    "name": "Crispy Grilled Cheese and Tomato Toastie",
+    "description": "Golden butter-griddled bread filled with gooey melted cheese and sliced ripe tomato.",
+    "ingredients": [
+      "4 slices bread",
+      "4 slices cheddar or mozzarella cheese",
+      "1 tomato, thinly sliced",
+      "2 tbsp butter"
+    ],
+    "steps": [
+      "Layer cheese and sliced tomato between slices of bread.",
+      "Spread butter on the outside of the sandwiches and toast in a skillet 3 minutes per side until crisp and melted."
+    ],
+    "cookingTimeMinutes": 8,
+    "difficulty": "Easy",
+    "cuisine": "International",
+    "tags": ["quick", "vegetarian", "snack", "sandwich"],
+    "is_trendy": false
+  },
+  {
+    "name": "Strawberry Banana Yogurt Smoothie Bowl",
+    "description": "Thick, naturally sweet breakfast bowl blended from ripe bananas, strawberries, and creamy yogurt.",
+    "ingredients": [
+      "2 ripe bananas",
+      "1 cup fresh strawberries",
+      "1/2 cup plain yogurt",
+      "1/4 cup milk",
+      "1 apple, thinly sliced"
+    ],
+    "steps": [
+      "Blend bananas, half the strawberries, yogurt, and milk until thick and smooth.",
+      "Pour into a bowl and arrange remaining strawberries and crisp apple slices on top."
+    ],
+    "cookingTimeMinutes": 5,
+    "difficulty": "Easy",
+    "cuisine": "International",
+    "tags": ["quick", "breakfast", "vegetarian", "healthy", "no-cook"],
+    "is_trendy": false
+  },
+  {
+    "name": "Warm Cinnamon Apple Yogurt Parfait",
+    "description": "Caramelized butter-sauteed apple slices layered over cool creamy yogurt and fresh orange zest.",
+    "ingredients": [
+      "2 crisp apples, diced",
+      "1 cup plain yogurt",
+      "1 tbsp butter",
+      "1/2 tsp ground cinnamon",
+      "1 orange, zested",
+      "1 tbsp honey"
+    ],
+    "steps": [
+      "Saute diced apples in butter with cinnamon and honey for 6 minutes until tender and caramelized.",
+      "Spoon warm apples over chilled yogurt and sprinkle with fresh orange zest."
+    ],
+    "cookingTimeMinutes": 10,
+    "difficulty": "Easy",
+    "cuisine": "International",
+    "tags": ["quick", "breakfast", "vegetarian", "sweet"],
+    "is_trendy": false
+  },
+  {
+    "name": "Citrus Orange Carrot Ginger Soup",
+    "description": "Bright velvety carrot soup simmered with onion, garlic, and fresh orange juice.",
+    "ingredients": [
+      "5 carrots, sliced",
+      "1 orange, juiced",
+      "1 onion, chopped",
+      "2 cloves garlic",
+      "1 tbsp olive oil",
+      "3 cups vegetable broth"
+    ],
+    "steps": [
+      "Saute onion, garlic, and carrots in olive oil for 5 minutes.",
+      "Pour in broth, simmer 20 minutes until carrots are soft, then blend with fresh orange juice until velvety."
+    ],
+    "cookingTimeMinutes": 30,
+    "difficulty": "Easy",
+    "cuisine": "International",
+    "tags": ["vegan", "soup", "healthy", "dairy-free"],
+    "is_trendy": false
+  },
+  {
+    "name": "Spinach and Feta Egg Muffins",
+    "description": "Meal-prep friendly baked egg cups packed with fresh spinach, diced tomato, and tangy cheese.",
+    "ingredients": [
+      "6 large eggs",
+      "2 cups fresh spinach, chopped",
+      "1 tomato, finely diced",
+      "80 g crumbled feta cheese",
+      "1/4 cup milk"
+    ],
+    "steps": [
+      "Divide chopped spinach, tomato, and feta across 6 greased muffin cups.",
+      "Whisk eggs with milk, pour over fillings, and bake at 185C for 18 minutes until puffed and set."
+    ],
+    "cookingTimeMinutes": 22,
+    "difficulty": "Easy",
+    "cuisine": "Mediterranean",
+    "tags": ["high-protein", "breakfast", "vegetarian", "gluten-free"],
+    "is_trendy": false
+  },
+  {
+    "name": "Egg Fried Rice with Corn and Carrots",
+    "description": "Budget-friendly 12-minute skillet rice stir-fried with fluffy scrambled eggs, sweet corn, carrots, and garlic.",
+    "ingredients": [
+      "2 cups cooked white rice",
+      "3 large eggs",
+      "1 cup sweet corn",
+      "1 carrot, finely diced",
+      "1 onion, diced",
+      "2 cloves garlic, minced",
+      "2 tbsp olive oil"
+    ],
+    "steps": [
+      "Saute onion, carrot, and garlic in olive oil for 4 minutes.",
+      "Push aside, scramble whisked eggs, then stir in rice and sweet corn over high heat for 4 minutes."
+    ],
+    "cookingTimeMinutes": 12,
+    "difficulty": "Easy",
+    "cuisine": "Asian",
+    "tags": ["quick", "budget-friendly", "vegetarian", "dinner"],
+    "is_trendy": false
+  },
+  {
+    "name": "Simple Tomato Onion Rice Pilaf",
+    "description": "Aromatic one-pot rice simmered with sauteed onions, garlic, sweet tomatoes, and warm cumin.",
+    "ingredients": [
+      "1.5 cups rice",
+      "3 tomatoes, grated or finely chopped",
+      "1 onion, finely diced",
+      "3 cloves garlic, minced",
+      "2 tbsp olive oil",
+      "1 tsp ground cumin"
+    ],
+    "steps": [
+      "Saute onion and garlic in olive oil for 4 minutes until translucent.",
+      "Stir in tomatoes, cumin, rinsed rice, and 2.5 cups water; cover and simmer 18 minutes until fluffy."
+    ],
+    "cookingTimeMinutes": 25,
+    "difficulty": "Easy",
+    "cuisine": "Middle Eastern",
+    "tags": ["vegan", "budget-friendly", "side", "gluten-free"],
+    "is_trendy": false
+  },
+  {
+    "name": "Garlic Parmesan Broccoli Roast",
+    "description": "Crisp-charred roasted broccoli florets tossed with olive oil, garlic, lemon zest, and parmesan.",
+    "ingredients": [
+      "2 heads broccoli, cut into florets",
+      "4 cloves garlic, minced",
+      "3 tbsp olive oil",
+      "40 g grated parmesan cheese",
+      "1/2 lemon, juiced"
+    ],
+    "steps": [
+      "Toss broccoli florets with olive oil and garlic on a baking sheet.",
+      "Roast at 220C for 18 minutes until edges char, then finish with parmesan and fresh lemon juice."
+    ],
+    "cookingTimeMinutes": 22,
+    "difficulty": "Easy",
+    "cuisine": "International",
+    "tags": ["vegetarian", "keto", "side", "healthy"],
+    "is_trendy": false
+  },
+  {
+    "name": "Quick Spicy Beef and Tomato Pasta",
+    "description": "Rich 20-minute weeknight pasta tossed with browned ground beef, garlic, chili, and crushed tomatoes.",
+    "ingredients": [
+      "350 g pasta",
+      "400 g ground beef",
+      "400 g crushed tomatoes",
+      "1 onion, diced",
+      "3 cloves garlic, minced",
+      "1 chili pepper, minced",
+      "1 tbsp olive oil"
+    ],
+    "steps": [
+      "Boil pasta until al dente while browning ground beef with onion in olive oil.",
+      "Add garlic, chili, and crushed tomatoes; simmer 8 minutes, then toss with hot pasta."
+    ],
+    "cookingTimeMinutes": 20,
+    "difficulty": "Easy",
+    "cuisine": "Italian",
+    "tags": ["quick", "high-protein", "pasta", "dinner"],
+    "is_trendy": false
+  },
+  {
+    "name": "Lemon Garlic Chicken with Cucumber Yogurt Sauce",
+    "description": "Juicy pan-seared lemon-garlic chicken served with cool grated cucumber and yogurt tzatziki-style sauce.",
+    "ingredients": [
+      "450 g chicken breast",
+      "1 cup plain yogurt",
+      "1 cucumber, grated and squeezed",
+      "3 cloves garlic, minced",
+      "1 lemon, juiced",
+      "2 tbsp olive oil"
+    ],
+    "steps": [
+      "Seared chicken breasts rubbed with olive oil, half the garlic, and half the lemon juice for 6 minutes per side.",
+      "Stir grated cucumber, remaining garlic, and remaining lemon juice into yogurt and serve chilled alongside sliced chicken."
+    ],
+    "cookingTimeMinutes": 18,
+    "difficulty": "Easy",
+    "cuisine": "Mediterranean",
+    "tags": ["high-protein", "healthy", "quick", "gluten-free"],
+    "is_trendy": false
+  },
+  {
+    "name": "Cheesy Potato and Beef Skillet",
+    "description": "Hearty one-pan hash of golden diced potatoes, seasoned ground beef, bell pepper, and melted cheese.",
+    "ingredients": [
+      "400 g ground beef",
+      "3 medium potatoes, finely diced",
+      "1 bell pepper, diced",
+      "1 onion, diced",
+      "80 g shredded cheese",
+      "2 tbsp olive oil"
+    ],
+    "steps": [
+      "Cook diced potatoes in olive oil covered for 10 minutes until tender and crisp.",
+      "Push potatoes aside, brown beef with onion and bell pepper, mix together, and melt shredded cheese on top."
+    ],
+    "cookingTimeMinutes": 22,
+    "difficulty": "Easy",
+    "cuisine": "American",
+    "tags": ["one-pan", "high-protein", "comfort", "gluten-free"],
+    "is_trendy": false
+  }
+]
