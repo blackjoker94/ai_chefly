@@ -425,7 +425,6 @@ def _run_inference(
 
     if backend == "hf":
         import torch
-        from transformers import AutoModelForCausalLM, AutoTokenizer
 
         try:
             from unsloth import FastLanguageModel
@@ -437,22 +436,34 @@ def _run_inference(
             )
             FastLanguageModel.for_inference(model)
         except ImportError:
+            from transformers import AutoModelForCausalLM, AutoTokenizer
+
             tokenizer = AutoTokenizer.from_pretrained(model_ref)
             model = AutoModelForCausalLM.from_pretrained(model_ref, device_map="auto")
 
-        for row in test_rows:
+        total = len(test_rows)
+        for idx, row in enumerate(test_rows, start=1):
             prompt_msgs = row["messages"][:-1]
-            input_ids = tokenizer.apply_chat_template(
+            templated = tokenizer.apply_chat_template(
                 prompt_msgs,
                 tokenize=True,
                 add_generation_prompt=True,
                 return_tensors="pt",
-            ).to(model.device)
+            )
+            if isinstance(templated, dict) or hasattr(templated, "get"):
+                input_ids = templated["input_ids"].to(model.device)
+                attn_mask = templated.get("attention_mask")
+                gen_kwargs: dict[str, Any] = {"input_ids": input_ids}
+                if attn_mask is not None:
+                    gen_kwargs["attention_mask"] = attn_mask.to(model.device)
+            else:
+                input_ids = templated.to(model.device)
+                gen_kwargs = {"input_ids": input_ids}
 
             t0 = time.perf_counter()
             with torch.no_grad():
                 out_ids = model.generate(
-                    input_ids=input_ids,
+                    **gen_kwargs,
                     max_new_tokens=max_new_tokens,
                     do_sample=False,
                     use_cache=True,
@@ -461,6 +472,8 @@ def _run_inference(
             gen_tokens = out_ids[0][input_ids.shape[-1] :]
             text = tokenizer.decode(gen_tokens, skip_special_tokens=True).strip()
             predictions.append({"id": row["id"], "output": text, "latency_ms": round(dt_ms, 2)})
+            if idx % 25 == 0 or idx == total:
+                print(f"[hf] Evaluated {idx}/{total} samples", flush=True)
         return predictions
 
     if backend == "gguf":
