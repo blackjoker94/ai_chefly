@@ -254,6 +254,6 @@ Rules enforced by `GroqDataSource._recipeFromJson`:
 - [x] **Phase 0:** Connect `ai_chefly` to GitHub, verify Google Colab + Drive, create Hugging Face account & token
 - [x] **Phase 1:** Curate ingredient classes → Train YOLOv8n → Evaluate `mAP@50` → Export `ingredient_detector.tflite` + `labels.txt`
 - [x] **Phase 2:** Clean recipe dataset (incl. Egyptian dishes) → Build `recipes.db` (FTS5 + ingredient matcher) → Benchmark `<50 ms` retrieval
-- [ ] **Phase 3:** Build 2k–3k Chefly instruction dataset → Run Before eval → QLoRA fine-tune on Colab → Run After eval → Quantize 4-bit & publish to Hugging Face
+- [x] **Phase 3:** Build 2k–3k Chefly instruction dataset → Run Before eval → QLoRA fine-tune on Colab → Run After eval → Quantize 4-bit & publish to Hugging Face
 - [ ] **Phase 4:** Copy artifacts to `chefly` → Build `TfliteIngredientDetector`, `LocalRecipeRagDataSource`, `ModelDownloadManager`, `OnDeviceLlmDataSource`, `HybridAiRepo` → Run `flutter analyze` & `flutter test`
 - [ ] **Phase 5:** Publish Hugging Face Model Card, update both READMEs with real benchmarks, and record offline demo GIF

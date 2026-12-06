@@ -1,0 +1,23 @@
+{
+  "total_samples": 222,
+  "overall_pass_pct": 73.42,
+  "valid_json_pct": 78.47,
+  "strict_raw_json_pct": 0.69,
+  "schema_compliance_pct": 74.31,
+  "exact_count_accuracy_pct": 58.93,
+  "off_topic_refusal_pct": 13.04,
+  "culinary_chat_pass_pct": 100.0,
+  "avg_latency_ms": 3564.93,
+  "per_task_pass_pct": {
+    "chat": 74.36,
+    "generateRecipe": 90.91,
+    "optimizeRecipe": 86.36,
+    "suggestFromIngredients": 72.73,
+    "trendyRecipes": 13.04
+  },
+  "per_language_pass_pct": {
+    "ar_eg": 64.29,
+    "en": 76.71,
+    "franco": 75.0
+  }
+}

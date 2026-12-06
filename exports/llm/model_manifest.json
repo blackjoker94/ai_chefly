@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "model_id": "chefly-chef-llm",
+  "version": "1.0.0",
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "quantization": "Q4_K_M",
+  "format": "gguf",
+  "filename": "chefly-qwen2.5-1.5b-q4_k_m.gguf",
+  "download_url": "https://huggingface.co/joe94/chefly-qwen2.5-1.5b-gguf/resolve/main/chefly-qwen2.5-1.5b-q4_k_m.gguf",
+  "size_bytes": 986048224,
+  "size_mb": 940.37,
+  "within_size_budget": true,
+  "sha256": "a6122c53aa15b008edd675af19e8c5557e853316ad6ef345820ef5bf738d7bbc",
+  "min_ram_gb": 4,
+  "context_length": 2048,
+  "chat_template": "chatml",
+  "created_at_utc": "2026-12-06T12:07:25.967375+00:00"
+}

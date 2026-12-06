@@ -54,4 +54,4 @@ ai_chefly/
 ## Companion Links
 
 - **Flutter Mobile App:** `chefly` (`D:\programming\projects\chefly`) *(add GitHub URL once pushed)*
-- **Hugging Face Model Repo:** *(add link after Phase 3 upload)*
+- **Hugging Face Model Repo:** [joe94/chefly-qwen2.5-1.5b-gguf](https://huggingface.co/joe94/chefly-qwen2.5-1.5b-gguf)
