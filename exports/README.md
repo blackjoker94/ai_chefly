@@ -8,8 +8,8 @@ This folder tracks the final exported ML artifacts produced by `ai_chefly` and h
 
 | Artifact | Source Phase | Where It Goes in `chefly` | Delivery Method | Size Budget | Status |
 | :--- | :--- | :--- | :--- | :--- | :---: |
-| `exports/vision/ingredient_detector.tflite` | Phase 1 (`vision/`) | `chefly/assets/ml/ingredient_detector.tflite` | Bundled in APK | ~6–10 MB | Planned |
-| `exports/vision/labels.txt` | Phase 1 (`vision/`) | `chefly/assets/ml/labels.txt` | Bundled in APK | < 5 KB | Planned |
+| `exports/vision/ingredient_detector.tflite` | Phase 1 (`vision/`) | `chefly/assets/ml/ingredient_detector.tflite` | Bundled in APK | ~6–10 MB | Built (3.29 MB, 19 classes, 94.32% mAP@50) |
+| `exports/vision/labels.txt` | Phase 1 (`vision/`) | `chefly/assets/ml/labels.txt` | Bundled in APK | < 5 KB | Built (19 classes) |
 | `exports/rag/recipes.db` | Phase 2 (`rag/`) | `chefly/assets/db/recipes.db` | Bundled in APK | ~15–30 MB | Built (curated v1 — expandable via CSV) |
 | `exports/llm/model_manifest.json` | Phase 3 (`llm/`) | `chefly/assets/ml/model_manifest.json` | Bundled JSON pointing to Hugging Face URL + SHA-256 | < 5 KB | Planned |
 | Quantized 4-bit LLM (`.gguf` or `.task`) | Phase 3 (`llm/`) | Downloaded at runtime to app private storage | One-time in-app download from Hugging Face | ~700 MB – 1.1 GB | Planned |

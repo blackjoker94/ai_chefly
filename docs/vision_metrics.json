@@ -1,0 +1,9 @@
+{
+  "model": "yolov8n",
+  "eval_split": "test",
+  "mAP50": 0.9432,
+  "mAP50_95": 0.6706,
+  "precision": 0.9396,
+  "recall": 0.9397,
+  "meets_target_map50_0_70": true
+}

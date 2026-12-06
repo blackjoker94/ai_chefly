@@ -1,0 +1,110 @@
+{
+  "model_path": "/content/drive/MyDrive/ai_chefly/vision/exports/vision/ingredient_detector.tflite",
+  "size_mb": 3.294,
+  "within_size_budget": true,
+  "max_mb_budget": 12.0,
+  "num_labels": 19,
+  "input_layout": "NCHW",
+  "input_shape": [
+    1,
+    3,
+    640,
+    640
+  ],
+  "input_dtype": "<class 'numpy.float32'>",
+  "output_shape": [
+    1,
+    23,
+    8400
+  ],
+  "output_dtype": "<class 'numpy.float32'>",
+  "latency_ms": 174.26,
+  "detected_ingredients": [
+    "Carrot",
+    "Beef",
+    "Lemon",
+    "Bread",
+    "Strawberry",
+    "Tomatoes",
+    "Apple"
+  ],
+  "detections": [
+    {
+      "class_id": 10,
+      "label": "Carrot",
+      "confidence": 0.9045,
+      "box": [
+        201.63,
+        127.85,
+        354.21,
+        155.08
+      ]
+    },
+    {
+      "class_id": 11,
+      "label": "Beef",
+      "confidence": 0.8931,
+      "box": [
+        201.02,
+        276.03,
+        321.95,
+        311.43
+      ]
+    },
+    {
+      "class_id": 6,
+      "label": "Lemon",
+      "confidence": 0.8896,
+      "box": [
+        468.48,
+        130.29,
+        547.95,
+        155.45
+      ]
+    },
+    {
+      "class_id": 7,
+      "label": "Bread",
+      "confidence": 0.8799,
+      "box": [
+        321.9,
+        272.98,
+        417.17,
+        308.03
+      ]
+    },
+    {
+      "class_id": 15,
+      "label": "Strawberry",
+      "confidence": 0.8705,
+      "box": [
+        374.25,
+        117.64,
+        462.35,
+        155.31
+      ]
+    },
+    {
+      "class_id": 1,
+      "label": "Tomatoes",
+      "confidence": 0.8631,
+      "box": [
+        392.38,
+        526.51,
+        509.86,
+        576.3
+      ]
+    },
+    {
+      "class_id": 14,
+      "label": "Apple",
+      "confidence": 0.8624,
+      "box": [
+        423.11,
+        267.77,
+        542.18,
+        309.52
+      ]
+    }
+  ]
+}
