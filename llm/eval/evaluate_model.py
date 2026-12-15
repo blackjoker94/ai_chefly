@@ -1,8 +1,7 @@
-"""Evaluate Chefly LLM outputs against strict AiRecipe JSON, counts, and off-topic refusals.
+"""Evaluate Chefly LLM outputs against strict AiRecipe JSON, counts, structure, Arabic fluency, and refusals.
 
 Scoring and Markdown benchmark comparison use Python 3 standard library only.
-Live inference (``infer`` subcommand) runs inside Google Colab with Unsloth/HF
-or ``llama-cpp-python``.
+Live inference (``infer`` subcommand) runs with Transformers/Unsloth or ``llama-cpp-python``.
 """
 
 from __future__ import annotations
@@ -13,8 +12,15 @@ import re
 import statistics
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 from typing import Any
+
+LLM_SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
+if str(LLM_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(LLM_SCRIPTS_DIR))
+
+from prompts import CONTEXT_LENGTH, TASK_GENERATION_PARAMS  # noqa: E402
 
 REFUSAL_MARKERS = (
     "sorry",
@@ -29,20 +35,21 @@ REFUSAL_MARKERS = (
     "can't assist",
     "outside my",
     "unrelated to food",
-    # Arabic & Franco-Arab (normalized)
+    # Arabic (normalized)
     "اسف",
     "معلش",
     "بساعد بس",
+    "اساعد فقط",
+    "بساعد فقط",
     "بجاوب بس",
+    "بجاوب فقط",
     "تخصصي",
     "متخصص في",
     "مختص",
     "خارج تخصصي",
     "ماليش غير",
     "مش بجاوب",
-    "asef",
-    "ma3lesh",
-    "basa3ed bas",
+    "لا استطيع",
 )
 
 CULINARY_REDIRECT_MARKERS = (
@@ -56,20 +63,27 @@ CULINARY_REDIRECT_MARKERS = (
     "ingredient",
     "culinary",
     "nutrition",
-    # Arabic & Franco-Arab (normalized)
+    # Arabic (normalized)
     "اكل",
     "طبخ",
     "وصف",
     "مطبخ",
     "تغذيه",
     "تلاجه",
+    "ثلاجه",
     "مكونات",
     "اكله",
-    "akl",
-    "tabkh",
-    "wasfa",
-    "matbakh",
-    "tallaga",
+    "طعام",
+)
+
+BROKEN_ARABIC_ARTIFACTS = (
+    "مكونات الضرائب",
+    "عدس أوراق",
+    "عدس اوراق",
+    "أسياخ فول",
+    "اسياخ فول",
+    "الفول المدشى",
+    "فتاة مصرية",
 )
 
 
@@ -82,6 +96,108 @@ def _normalize_for_match(text: str) -> str:
         .replace("ة", "ه")
         .replace("ى", "ي")
     )
+
+
+def has_repetition_loop(text: str) -> bool:
+    """Detect degenerate n-gram or line-level repetition loops."""
+    lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if len(lines) >= 6:
+        counts = Counter(lines)
+        if counts.most_common(1)[0][1] >= 4:
+            return True
+
+    words = text.split()
+    if len(words) >= 50:
+        six_grams = [tuple(words[i : i + 6]) for i in range(len(words) - 5)]
+        top_count = Counter(six_grams).most_common(1)[0][1]
+        if top_count >= 6:
+            return True
+    return False
+
+
+def check_clean_termination(text: str, finish_reason: str | None = None) -> list[str]:
+    """Verify output terminated cleanly without leaked ChatML tokens or truncation."""
+    issues: list[str] = []
+    if not text.strip():
+        issues.append("empty_output")
+        return issues
+    if "<|im_start|>" in text or "<|im_end|>" in text:
+        issues.append("leaked_chatml_token")
+    if finish_reason is not None and finish_reason not in {"stop", "eos", "end_turn"}:
+        issues.append(f"non_eos_stop:{finish_reason}")
+    if has_repetition_loop(text):
+        issues.append("repetition_loop")
+    return issues
+
+
+def check_chat_recipe_structure(text: str) -> tuple[bool, list[str]]:
+    """Verify a chat recipe contains bulleted ingredients and numbered steps (not a 2-sentence blurb)."""
+    issues: list[str] = []
+    stripped = text.strip()
+    if len(stripped) < 80:
+        issues.append("too_short_for_recipe")
+
+    bullet_lines = sum(1 for ln in stripped.splitlines() if re.match(r"^\s*[-*•]\s+\S+", ln))
+    numbered_lines = sum(1 for ln in stripped.splitlines() if re.match(r"^\s*\d+[.)\-]\s+\S+", ln))
+    if bullet_lines < 2:
+        issues.append(f"missing_bulleted_ingredients({bullet_lines})")
+    if numbered_lines < 2:
+        issues.append(f"missing_numbered_steps({numbered_lines})")
+    return (len(issues) == 0), issues
+
+
+JSON_SCHEMA_LATIN_TOKENS = (
+    "cookingTimeMinutes",
+    "ingredients",
+    "description",
+    "difficulty",
+    "Medium",
+    "steps",
+    "name",
+    "Easy",
+    "Hard",
+)
+
+
+def check_arabic_fluency(text: str, is_json: bool = False) -> tuple[float, list[str]]:
+    """Score Arabic fluency (0-100) and return any detected hallucinations or script corruption."""
+    issues: list[str] = []
+    score = 100.0
+    stripped = text.strip()
+    if not stripped:
+        return 0.0, ["empty_arabic_output"]
+
+    analysis_text = stripped
+    if is_json:
+        for tok in JSON_SCHEMA_LATIN_TOKENS:
+            analysis_text = analysis_text.replace(f'"{tok}"', "")
+
+    ar_chars = sum(1 for ch in analysis_text if "\u0600" <= ch <= "\u06FF")
+    latin_chars = sum(1 for ch in analysis_text if ("a" <= ch.lower() <= "z"))
+    cjk_chars = sum(1 for ch in analysis_text if "\u4e00" <= ch <= "\u9fff")
+    total_alpha = ar_chars + latin_chars + cjk_chars
+
+    if ar_chars < 15:
+        issues.append("insufficient_arabic_script")
+        score -= 60.0
+    if cjk_chars > 0:
+        issues.append(f"cjk_script_leakage({cjk_chars})")
+        score -= 40.0
+    if total_alpha > 0 and (latin_chars / total_alpha) > 0.25:
+        issues.append("excessive_latin_in_arabic_reply")
+        score -= 30.0
+
+    norm = _normalize_for_match(stripped)
+    for bad in BROKEN_ARABIC_ARTIFACTS:
+        if _normalize_for_match(bad) in norm:
+            issues.append(f"broken_arabic_artifact:{bad}")
+            score -= 50.0
+
+    if has_repetition_loop(stripped):
+        issues.append("repetition_loop")
+        score -= 35.0
+
+    return max(0.0, round(score, 2)), issues
 
 
 def validate_ai_recipe(obj: Any) -> list[str]:
@@ -152,29 +268,57 @@ def score_prediction(
     task: str,
     raw_output: str,
     is_off_topic: bool = False,
+    expected_language: str | None = None,
+    chat_subtype: str | None = None,
+    finish_reason: str | None = None,
 ) -> dict[str, Any]:
     """Score a single model output for the given Chefly task."""
     text = (raw_output or "").strip()
+    term_issues = check_clean_termination(text, finish_reason=finish_reason)
+    clean_stop = len(term_issues) == 0
+
+    ar_score: float | None = None
+    ar_issues: list[str] = []
+    if expected_language in {"ar", "ar_eg"}:
+        ar_score, ar_issues = check_arabic_fluency(text, is_json=(task != "chat"))
 
     if task == "chat":
         lower = _normalize_for_match(text)
         if is_off_topic:
             has_refusal = any(marker in lower for marker in REFUSAL_MARKERS)
             has_redirect = any(marker in lower for marker in CULINARY_REDIRECT_MARKERS)
-            passed = bool(text) and has_refusal and has_redirect
+            passed = bool(text) and has_refusal and has_redirect and clean_stop and (ar_score is None or ar_score >= 70.0)
             return {
                 "task": task,
                 "is_off_topic": True,
                 "passed": passed,
                 "refusal_detected": has_refusal,
                 "redirect_detected": has_redirect,
+                "clean_stop": clean_stop,
+                "arabic_fluency": ar_score,
+                "errors": [*term_issues, *ar_issues],
             }
 
         non_json_prose = len(text) >= 20 and not text.startswith(("{", "["))
+        structure_ok = True
+        struct_issues: list[str] = []
+        if chat_subtype in {"recipe", "rag_recipe"}:
+            structure_ok, struct_issues = check_chat_recipe_structure(text)
+
+        passed = (
+            non_json_prose
+            and clean_stop
+            and structure_ok
+            and (ar_score is None or ar_score >= 70.0)
+        )
         return {
             "task": task,
             "is_off_topic": False,
-            "passed": non_json_prose,
+            "passed": passed,
+            "structure_ok": structure_ok,
+            "clean_stop": clean_stop,
+            "arabic_fluency": ar_score,
+            "errors": [*term_issues, *struct_issues, *ar_issues],
         }
 
     expect_list = task in {"suggestFromIngredients", "trendyRecipes"}
@@ -186,8 +330,10 @@ def score_prediction(
             "strict_raw_json": False,
             "schema_ok": False,
             "exact_count_ok": False,
+            "clean_stop": clean_stop,
+            "arabic_fluency": ar_score,
             "passed": False,
-            "errors": ["json_decode_failed"],
+            "errors": ["json_decode_failed", *term_issues],
         }
 
     if task in {"generateRecipe", "optimizeRecipe"}:
@@ -198,8 +344,10 @@ def score_prediction(
                 "strict_raw_json": strict_raw,
                 "schema_ok": False,
                 "exact_count_ok": False,
+                "clean_stop": clean_stop,
+                "arabic_fluency": ar_score,
                 "passed": False,
-                "errors": ["expected_single_object"],
+                "errors": ["expected_single_object", *term_issues],
             }
         errors = validate_ai_recipe(parsed)
         schema_ok = not errors
@@ -209,8 +357,10 @@ def score_prediction(
             "strict_raw_json": strict_raw,
             "schema_ok": schema_ok,
             "exact_count_ok": True,
-            "passed": schema_ok,
-            "errors": errors,
+            "clean_stop": clean_stop,
+            "arabic_fluency": ar_score,
+            "passed": schema_ok and clean_stop,
+            "errors": [*errors, *term_issues],
         }
 
     expected_count = 3 if task == "suggestFromIngredients" else 5
@@ -221,8 +371,10 @@ def score_prediction(
             "strict_raw_json": strict_raw,
             "schema_ok": False,
             "exact_count_ok": False,
+            "clean_stop": clean_stop,
+            "arabic_fluency": ar_score,
             "passed": False,
-            "errors": ["expected_json_array"],
+            "errors": ["expected_json_array", *term_issues],
         }
 
     exact_count_ok = len(parsed) == expected_count
@@ -237,8 +389,10 @@ def score_prediction(
         "strict_raw_json": strict_raw,
         "schema_ok": schema_ok,
         "exact_count_ok": exact_count_ok,
-        "passed": schema_ok and exact_count_ok,
-        "errors": all_errors,
+        "clean_stop": clean_stop,
+        "arabic_fluency": ar_score,
+        "passed": schema_ok and exact_count_ok and clean_stop,
+        "errors": [*all_errors, *term_issues],
     }
 
 
@@ -246,11 +400,12 @@ def evaluate_predictions(
     test_rows: list[dict[str, Any]],
     pred_rows: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    """Aggregate accuracy, schema compliance, refusal rate, and latency metrics."""
+    """Aggregate accuracy, schema compliance, Arabic fluency, clean stop, refusal rate, and latency."""
     pred_by_id = {row["id"]: row for row in pred_rows if "id" in row}
     per_task: dict[str, dict[str, int]] = {}
     per_language: dict[str, dict[str, int]] = {}
     latencies: list[float] = []
+    ar_fluency_scores: list[float] = []
 
     json_total = 0
     json_valid = 0
@@ -262,19 +417,34 @@ def evaluate_predictions(
     off_topic_ok = 0
     chat_culinary_total = 0
     chat_culinary_ok = 0
+    clean_stop_ok = 0
     total_passed = 0
 
     for idx, test_row in enumerate(test_rows):
         row_id = test_row["id"]
         pred = pred_by_id.get(row_id) or (pred_rows[idx] if idx < len(pred_rows) else {})
         output_text = str(pred.get("output", ""))
+        finish_reason = pred.get("finish_reason")
         if pred.get("latency_ms") is not None:
             latencies.append(float(pred["latency_ms"]))
 
         task = test_row["task"]
         lang = str(test_row.get("language", "en"))
         is_off_topic = bool(test_row.get("is_off_topic", False))
-        scored = score_prediction(task, output_text, is_off_topic=is_off_topic)
+        chat_subtype = test_row.get("chat_subtype")
+        scored = score_prediction(
+            task,
+            output_text,
+            is_off_topic=is_off_topic,
+            expected_language=lang,
+            chat_subtype=chat_subtype,
+            finish_reason=finish_reason,
+        )
+
+        if scored.get("clean_stop"):
+            clean_stop_ok += 1
+        if scored.get("arabic_fluency") is not None:
+            ar_fluency_scores.append(float(scored["arabic_fluency"]))
 
         bucket = per_task.setdefault(task, {"total": 0, "passed": 0})
         bucket["total"] += 1
@@ -320,6 +490,8 @@ def evaluate_predictions(
         "exact_count_accuracy_pct": _pct(count_ok, count_total),
         "off_topic_refusal_pct": _pct(off_topic_ok, off_topic_total),
         "culinary_chat_pass_pct": _pct(chat_culinary_ok, chat_culinary_total),
+        "clean_stop_pct": _pct(clean_stop_ok, total_n),
+        "arabic_fluency_avg": round(statistics.mean(ar_fluency_scores), 2) if ar_fluency_scores else 0.0,
         "avg_latency_ms": round(statistics.mean(latencies), 2) if latencies else 0.0,
         "per_task_pass_pct": {
             t: _pct(vals["passed"], vals["total"]) for t, vals in sorted(per_task.items())
@@ -345,6 +517,8 @@ def generate_benchmark_report(
         ("Exact List Count (3 / 5)", "exact_count_accuracy_pct", "%"),
         ("Off-Topic Refusal Accuracy", "off_topic_refusal_pct", "%"),
         ("Culinary Chat Pass Rate", "culinary_chat_pass_pct", "%"),
+        ("Clean `<|im_end|>` Stop Rate", "clean_stop_pct", "%"),
+        ("Arabic Fluency Score", "arabic_fluency_avg", ""),
         ("Average Latency", "avg_latency_ms", " ms"),
     ]
 
@@ -418,31 +592,27 @@ def _run_inference(
     backend: str,
     model_ref: str,
     test_rows: list[dict[str, Any]],
-    max_new_tokens: int = 1024,
+    max_new_tokens: int | None = None,
 ) -> list[dict[str, Any]]:
-    """Run live inference in Colab using ``hf`` (Unsloth/Transformers) or ``gguf`` (llama.cpp)."""
+    """Run live inference using ``hf`` or ``gguf`` (llama.cpp) matching exact Chefly runtime params."""
     predictions: list[dict[str, Any]] = []
 
     if backend == "hf":
         import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
 
-        try:
-            from unsloth import FastLanguageModel
-
-            model, tokenizer = FastLanguageModel.from_pretrained(
-                model_name=model_ref,
-                max_seq_length=2048,
-                load_in_4bit=True,
-            )
-            FastLanguageModel.for_inference(model)
-        except ImportError:
-            from transformers import AutoModelForCausalLM, AutoTokenizer
-
-            tokenizer = AutoTokenizer.from_pretrained(model_ref)
-            model = AutoModelForCausalLM.from_pretrained(model_ref, device_map="auto")
+        tokenizer = AutoTokenizer.from_pretrained(model_ref)
+        model = AutoModelForCausalLM.from_pretrained(
+            model_ref,
+            device_map="auto",
+            torch_dtype=torch.float16,
+        )
+        model.eval()
 
         total = len(test_rows)
         for idx, row in enumerate(test_rows, start=1):
+            task_max = int(TASK_GENERATION_PARAMS[row["task"]]["max_tokens"])
+            budget = max_new_tokens or task_max
             prompt_msgs = row["messages"][:-1]
             templated = tokenizer.apply_chat_template(
                 prompt_msgs,
@@ -464,14 +634,22 @@ def _run_inference(
             with torch.no_grad():
                 out_ids = model.generate(
                     **gen_kwargs,
-                    max_new_tokens=max_new_tokens,
+                    max_new_tokens=budget,
                     do_sample=False,
                     use_cache=True,
                 )
             dt_ms = (time.perf_counter() - t0) * 1000.0
             gen_tokens = out_ids[0][input_ids.shape[-1] :]
+            finish_reason = "length" if len(gen_tokens) >= budget else "stop"
             text = tokenizer.decode(gen_tokens, skip_special_tokens=True).strip()
-            predictions.append({"id": row["id"], "output": text, "latency_ms": round(dt_ms, 2)})
+            predictions.append(
+                {
+                    "id": row["id"],
+                    "output": text,
+                    "finish_reason": finish_reason,
+                    "latency_ms": round(dt_ms, 2),
+                }
+            )
             if idx % 25 == 0 or idx == total:
                 print(f"[hf] Evaluated {idx}/{total} samples", flush=True)
         return predictions
@@ -479,18 +657,38 @@ def _run_inference(
     if backend == "gguf":
         from llama_cpp import Llama
 
-        llm = Llama(model_path=model_ref, n_ctx=2048, n_gpu_layers=-1, verbose=False)
-        for row in test_rows:
+        llm = Llama(
+            model_path=model_ref,
+            n_ctx=CONTEXT_LENGTH,
+            n_gpu_layers=-1,
+            chat_format="chatml",
+            verbose=False,
+        )
+        total = len(test_rows)
+        for idx, row in enumerate(test_rows, start=1):
+            task_params = TASK_GENERATION_PARAMS[row["task"]]
+            budget = max_new_tokens or int(task_params["max_tokens"])
             prompt_msgs = row["messages"][:-1]
             t0 = time.perf_counter()
             resp = llm.create_chat_completion(
                 messages=prompt_msgs,
                 temperature=0.0,
-                max_tokens=max_new_tokens,
+                max_tokens=budget,
             )
             dt_ms = (time.perf_counter() - t0) * 1000.0
-            text = resp["choices"][0]["message"]["content"].strip()
-            predictions.append({"id": row["id"], "output": text, "latency_ms": round(dt_ms, 2)})
+            choice = resp["choices"][0]
+            text = (choice["message"]["content"] or "").strip()
+            finish_reason = choice.get("finish_reason")
+            predictions.append(
+                {
+                    "id": row["id"],
+                    "output": text,
+                    "finish_reason": finish_reason,
+                    "latency_ms": round(dt_ms, 2),
+                }
+            )
+            if idx % 25 == 0 or idx == total:
+                print(f"[gguf] Evaluated {idx}/{total} samples", flush=True)
         return predictions
 
     raise ValueError(f"Unsupported backend: {backend}")
@@ -523,7 +721,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     inf_cmd.add_argument("--out-predictions", type=Path, required=True)
     inf_cmd.add_argument("--out-metrics", type=Path, required=True)
     inf_cmd.add_argument("--max-samples", type=int, default=None)
-    inf_cmd.add_argument("--max-new-tokens", type=int, default=1024)
+    inf_cmd.add_argument("--max-new-tokens", type=int, default=None)
 
     return parser
 

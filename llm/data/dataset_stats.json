@@ -1,28 +1,46 @@
 {
-  "total_examples": 3000,
+  "total_examples": 2400,
   "splits": {
-    "train": 2556,
-    "val": 222,
-    "test": 222
+    "train": 2040,
+    "val": 180,
+    "test": 180
   },
   "task_counts": {
-    "chat": 1049,
-    "generateRecipe": 600,
-    "optimizeRecipe": 600,
-    "suggestFromIngredients": 449,
-    "trendyRecipes": 302
+    "chat": 1080,
+    "generateRecipe": 408,
+    "optimizeRecipe": 360,
+    "suggestFromIngredients": 312,
+    "trendyRecipes": 240
+  },
+  "chat_subtype_counts": {
+    "off_topic": 108,
+    "qa": 108,
+    "rag_recipe": 216,
+    "recipe": 378,
+    "replay": 270
   },
   "language_counts": {
-    "ar_eg": 750,
-    "en": 1950,
-    "franco": 300
+    "ar": 1200,
+    "en": 1200
   },
-  "off_topic_refusals": 316,
+  "off_topic_refusals": 108,
+  "replay_examples": 270,
+  "rag_grounded_chat_examples": 216,
+  "imatrix_calibration_file": "D:\\programming\\projects\\ai_chefly\\llm\\data\\raw\\imatrix_calibration.txt",
   "validation": {
     "leakage_train_val": 0,
     "leakage_train_test": 0,
     "leakage_val_test": 0,
-    "schema_valid_pct": 100.0
+    "eval_gate_leakage": 0,
+    "schema_valid_pct": 100.0,
+    "chat_recipes_structured_pct": 100.0,
+    "max_est_assistant_tokens": {
+      "generateRecipe": 409,
+      "suggestFromIngredients": 765,
+      "chat": 343,
+      "optimizeRecipe": 462,
+      "trendyRecipes": 1179
+    }
   },
   "seed": 42
 }

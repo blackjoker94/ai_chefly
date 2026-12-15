@@ -1,0 +1,52 @@
+{
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "alternative_candidates": [
+    "Qwen/Qwen2.5-3B-Instruct",
+    "google/gemma-3-1b-it",
+    "google/gemma-3-4b-it"
+  ],
+  "max_seq_length": 2048,
+  "load_in_4bit": false,
+  "lora": {
+    "r": 16,
+    "lora_alpha": 32,
+    "lora_dropout": 0.05,
+    "bias": "none",
+    "target_modules": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj"
+    ]
+  },
+  "training": {
+    "num_train_epochs": 2,
+    "learning_rate": 7e-5,
+    "lr_scheduler_type": "cosine",
+    "warmup_ratio": 0.08,
+    "per_device_train_batch_size": 2,
+    "per_device_eval_batch_size": 2,
+    "gradient_accumulation_steps": 8,
+    "weight_decay": 0.01,
+    "max_grad_norm": 1.0,
+    "logging_steps": 10,
+    "eval_strategy": "steps",
+    "eval_steps": 50,
+    "save_strategy": "steps",
+    "save_steps": 50,
+    "save_total_limit": 2,
+    "load_best_model_at_end": true,
+    "metric_for_best_model": "eval_loss",
+    "greater_is_better": false,
+    "early_stopping_patience": 2,
+    "seed": 42
+  },
+  "loss_masking": {
+    "assistant_only": true,
+    "preserve_chat_template": true,
+    "required_eos_token": "<|im_end|>"
+  }
+}

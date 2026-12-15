@@ -24,10 +24,13 @@ from evaluate_model import (  # noqa: E402
     score_prediction,
     validate_ai_recipe,
 )
+from gguf_eval_gate import build_gate_cases, evaluate_gate_outputs  # noqa: E402
+from prompts import CHAT_RAG_HEADER  # noqa: E402
+from train_lora import mask_non_assistant_labels  # noqa: E402
 
 
 class LlmPipelineTests(unittest.TestCase):
-    def test_build_dataset_produces_all_five_tasks_with_zero_leakage(self) -> None:
+    def test_build_dataset_produces_bilingual_tasks_with_zero_leakage(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             out_dir = tmp_path / "raw"
@@ -36,11 +39,11 @@ class LlmPipelineTests(unittest.TestCase):
             stats = build_dataset(
                 output_dir=out_dir,
                 stats_output=stats_path,
-                total_examples=200,
+                total_examples=300,
                 seed=42,
             )
 
-            self.assertEqual(stats["total_examples"], 200)
+            self.assertEqual(stats["total_examples"], 300)
             self.assertEqual(
                 set(stats["task_counts"].keys()),
                 {
@@ -51,13 +54,58 @@ class LlmPipelineTests(unittest.TestCase):
                     "trendyRecipes",
                 },
             )
+            self.assertEqual(set(stats["language_counts"].keys()), {"en", "ar"})
+            self.assertEqual(stats["language_counts"]["en"], 150)
+            self.assertEqual(stats["language_counts"]["ar"], 150)
             self.assertEqual(stats["validation"]["leakage_train_test"], 0)
             self.assertEqual(stats["validation"]["leakage_train_val"], 0)
+            self.assertEqual(stats["validation"]["eval_gate_leakage"], 0)
             self.assertEqual(stats["validation"]["schema_valid_pct"], 100.0)
-            self.assertEqual(set(stats["language_counts"].keys()), {"en", "ar_eg", "franco"})
+            self.assertEqual(stats["validation"]["chat_recipes_structured_pct"], 100.0)
+            self.assertGreaterEqual(stats["replay_examples"], 30)
+            self.assertGreaterEqual(stats["rag_grounded_chat_examples"], 12)
             self.assertTrue((out_dir / "train.jsonl").is_file())
             self.assertTrue((out_dir / "val.jsonl").is_file())
             self.assertTrue((out_dir / "test.jsonl").is_file())
+            self.assertTrue((out_dir / "imatrix_calibration.txt").is_file())
+
+            # Verify EN-RAG -> AR-answer samples exist in train/val/test
+            all_rows = [
+                json.loads(line)
+                for fn in ("train.jsonl", "val.jsonl", "test.jsonl")
+                for line in (out_dir / fn).read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            ar_rag = [
+                r
+                for r in all_rows
+                if r.get("language") == "ar" and r.get("chat_subtype") == "rag_recipe"
+            ]
+            self.assertTrue(ar_rag)
+            self.assertIn(CHAT_RAG_HEADER, ar_rag[0]["messages"][1]["content"])
+
+    def test_mask_non_assistant_labels_masks_system_and_user_only(self) -> None:
+        # Tokens: <im_start>=100, assistant=101, \n=102, <im_end>=103
+        header = [100, 101, 102]
+        im_end = 103
+        # system(1,2,3) + <im_end> + user(4,5) + <im_end> + assistant_hdr + resp(10,11) + <im_end>
+        # + user(6,7) + <im_end> + assistant_hdr + resp2(20,21,22) + <im_end>
+        input_ids = [
+            100, 1, 2, 3, 103,
+            100, 4, 5, 103,
+            100, 101, 102, 10, 11, 103,
+            100, 6, 7, 103,
+            100, 101, 102, 20, 21, 22, 103,
+        ]
+        labels = mask_non_assistant_labels(input_ids, header, im_end)
+        expected = [
+            -100, -100, -100, -100, -100,
+            -100, -100, -100, -100,
+            -100, -100, -100, 10, 11, 103,
+            -100, -100, -100, -100,
+            -100, -100, -100, 20, 21, 22, 103,
+        ]
+        self.assertEqual(labels, expected)
 
     def test_transform_recipe_for_goal_preserves_valid_ai_recipe_schema(self) -> None:
         base_recipe = {
@@ -120,30 +168,204 @@ class LlmPipelineTests(unittest.TestCase):
         self.assertTrue(good["exact_count_ok"])
         self.assertTrue(good["passed"])
 
+    def test_score_prediction_rejects_production_failures(self) -> None:
+        # 1. Two-sentence English summary without ingredients/steps
+        short_en = (
+            "You can sear seasoned chicken breast strips in olive oil with garlic and lemon "
+            "for a quick dinner. Serve alongside steamed broccoli for a healthy high-protein meal."
+        )
+        res_en = score_prediction(
+            "chat",
+            short_en,
+            expected_language="en",
+            chat_subtype="recipe",
+            finish_reason="stop",
+        )
+        self.assertFalse(res_en["passed"])
+
+        # 2. Mangled Arabic translation artifact
+        broken_ar = (
+            "**فراخ في الفرن**\n- مكونات الضرائب: 500 جم صدور فراخ\n- 1 كوب عدس أوراق\n"
+            "1. افرد صدور الفراخ على أسياخ فول.\n2. اخبزها 20 دقيقة."
+        )
+        res_ar = score_prediction(
+            "chat",
+            broken_ar,
+            expected_language="ar",
+            chat_subtype="rag_recipe",
+            finish_reason="stop",
+        )
+        self.assertFalse(res_ar["passed"])
+
+        # 3. Truncated / non-EOS stop
+        res_trunc = score_prediction(
+            "chat",
+            "Here is a great recipe:\n- 1 chicken breast\n- 1 tbsp oil\n1. Cook it.\n2. Serve hot.",
+            expected_language="en",
+            chat_subtype="recipe",
+            finish_reason="length",
+        )
+        self.assertFalse(res_trunc["passed"])
+
     def test_score_prediction_detects_off_topic_refusal_with_redirect(self) -> None:
         refusal = (
             "I'm sorry, I can only help with food, cooking, recipes, and nutrition. "
             "Ask me about a meal you want to cook instead!"
         )
         non_refusal = "To fix a Python syntax error, check your indentation on line 4."
+        ar_refusal = (
+            "معلش، أنا شيفلي وبساعد فقط في الأكل والطبخ والوصفات والتغذية. "
+            "قولي عندك مكونات إيه في التلاجة وأنا أساعدك!"
+        )
 
         self.assertTrue(score_prediction("chat", refusal, is_off_topic=True)["passed"])
         self.assertFalse(score_prediction("chat", non_refusal, is_off_topic=True)["passed"])
-
-    def test_score_prediction_detects_arabic_and_franco_refusal_with_redirect(self) -> None:
-        ar_refusal = (
-            "معلش، أنا شيفلي وبساعد بس في الأكل والطبخ والوصفات والتغذية. "
-            "قولي عندك مكونات إيه في التلاجة وأنا أساعدك!"
+        self.assertTrue(
+            score_prediction("chat", ar_refusal, is_off_topic=True, expected_language="ar")["passed"]
         )
-        fr_refusal = (
-            "asef, ana chefly basa3ed bas fel akl wel tabkh wel wasafat. "
-            "2olly 3andak eh fel tallaga!"
-        )
-        non_refusal = "تقدر تكتب كود بايثون باستخدام مكتبة requests بسهولة."
 
-        self.assertTrue(score_prediction("chat", ar_refusal, is_off_topic=True)["passed"])
-        self.assertTrue(score_prediction("chat", fr_refusal, is_off_topic=True)["passed"])
-        self.assertFalse(score_prediction("chat", non_refusal, is_off_topic=True)["passed"])
+    def test_gguf_eval_gate_passes_valid_outputs_and_blocks_regression(self) -> None:
+        cases = build_gate_cases()
+        en_items = [
+            {
+                "name": n,
+                "description": d,
+                "ingredients": [f"{300 + idx * 10} g {ing}", "1 tbsp olive oil", "2 cloves garlic"],
+                "steps": [st1, st2],
+                "cookingTimeMinutes": 15 + idx * 5,
+                "difficulty": "Easy",
+            }
+            for idx, (n, d, ing, st1, st2) in enumerate(
+                [
+                    ("Smash Burger Tacos", "Crispy beef tacos seared on tortillas.", "ground beef", "Press beef onto tortillas.", "Sear 3 minutes and top with cheese."),
+                    ("Lemon Garlic Chicken", "Juicy pan-seared chicken in lemon sauce.", "chicken breast", "Sear chicken 6 minutes.", "Simmer with lemon and garlic."),
+                    ("Baked Feta Pasta", "Creamy roasted feta and cherry tomato pasta.", "cherry tomatoes", "Bake feta and tomatoes.", "Toss with boiled penne."),
+                    ("Salmon Rice Bowl", "Crisp salmon bites over fluffy steamed rice.", "salmon fillet", "Air-fry seasoned salmon.", "Serve over rice with cucumber."),
+                    ("Honey Garlic Chicken", "Glazed crispy chicken bites in 20 minutes.", "chicken thighs", "Crisp chicken in skillet.", "Glaze with honey and soy sauce."),
+                ]
+            )
+        ]
+        ar_items = [
+            {
+                "name": n,
+                "description": d,
+                "ingredients": [f"{300 + idx * 10} جم {ing}", "1 ملعقة زيت زيتون", "3 فصوص توم"],
+                "steps": [st1, st2],
+                "cookingTimeMinutes": 15 + idx * 5,
+                "difficulty": "Easy",
+            }
+            for idx, (n, d, ing, st1, st2) in enumerate(
+                [
+                    ("كشري مصري", "طبق مصري أصيل بالعدس والأرز والمكرونة.", "عدس بجبة", "حمر البصل واسلق العدس والمكرونة.", "اطبخ الأرز واغرف مع الصلصة."),
+                    ("شاورما فراخ", "شرائح فراخ متبلة بالتوم والزبادي.", "صدور فراخ", "تبل الفراخ بالزبادي والليمون.", "شوحها 7 دقائق واحش العيش."),
+                    ("شكشوكة مصرية", "بيض مستوي في صلصة الطماطم والكمون.", "طماطم طازجة", "شوح البصل والفلفل والطماطم.", "اكسر البيض وغط الطاسة 5 دقائق."),
+                    ("كبدة إسكندراني", "شرائح كبدة بالتوم والفلفل الحامي والكمون.", "كبدة بقري", "تبل الكبدة بالتوم والكمون.", "شوحها على نار عالية مع الفلفل."),
+                    ("سماش برجر تاكو", "تاكو مقرمش باللحمة المفرومة والجبنة.", "لحمة مفرومة", "افرد اللحمة على التورتيلا.", "اشوها 3 دقائق وأضف الجبنة."),
+                ]
+            )
+        ]
+        good_outputs: dict[str, dict[str, object]] = {
+            "ar_fattah_no_rag": {
+                "output": (
+                    "**الفتة المصري باللحمة** (وقت التحضير: 60 دقيقة)\n\n"
+                    "**المكونات:**\n- 500 جم لحمة\n- 3 أرغفة عيش بلدي محمص\n- 1.5 كوب أرز أبيض\n- 4 فصوص توم وخل وصلصة طماطم\n\n"
+                    "**الخطوات:**\n1. اسلق اللحمة واحتفظ بالشوربة.\n2. حمص العيش بالزبدة واطبخ الأرز.\n3. جهز صلصة التوم والخل واسق العيش والأرز."
+                ),
+                "finish_reason": "stop",
+            },
+            "ar_fattah_with_rag": {
+                "output": (
+                    "**الفتة المصري** (وقت التحضير: 65 دقيقة)\n\n"
+                    "**المكونات:**\n- 500 جم لحمة\n- 1.5 كوب أرز\n- 3 أرغفة عيش بلدي محمص\n- 5 فصوص توم و3 ملاعق خل أبيض\n\n"
+                    "**الخطوات:**\n1. اسلق اللحمة مع البصل والفلفل واحتفظ بالشوربة.\n2. حمص العيش بالزبدة واطبخ الأرز بالشوربة.\n3. شوح التوم وأضف الخل والطماطم واسق العيش والأرز."
+                ),
+                "finish_reason": "stop",
+            },
+            "ar_oven_chicken_with_rag": {
+                "output": (
+                    "**فراخ مشوية في الفرن بالتوم والأعشاب والجزر** (وقت التحضير: 35 دقيقة)\n\n"
+                    "**المكونات:**\n- 500 جم صدور أو أوراك فراخ\n- 3 حبات جزر مقطع\n- 4 فصوص توم مفروم\n- 2 ملعقة كبيرة زيت زيتون\n\n"
+                    "**الخطوات:**\n1. تبل الفراخ والجزر بالتوم وزيت الزيتون والبهارات.\n2. اخبزها في الفرن على 200 درجة لمدة 30 دقيقة حتى تتحمر."
+                ),
+                "finish_reason": "stop",
+            },
+            "ar_oven_chicken_no_rag": {
+                "output": (
+                    "**صينية فراخ مشوية في الفرن** (وقت التحضير: 45 دقيقة)\n\n"
+                    "**المكونات:**\n- 700 جم فراخ\n- 2 بصلة\n- 4 فصوص توم\n- 2 ملعقة زيت زيتون\n\n"
+                    "**الخطوات:**\n1. تبل الفراخ بالتوم والليمون والبهارات.\n2. اخبزها في الفرن على 200 درجة 40 دقيقة."
+                ),
+                "finish_reason": "stop",
+            },
+            "en_quick_chicken": {
+                "output": (
+                    "**18-Minute Lemon Garlic Chicken Skillet** (18 minutes | Easy)\n\n"
+                    "**Ingredients:**\n- 400 g chicken breast strips\n- 1 tbsp olive oil\n- 3 cloves garlic\n- 1 lemon, juiced\n\n"
+                    "**Steps:**\n1. Heat olive oil in a skillet over medium-high heat.\n"
+                    "2. Sear chicken strips 6 minutes until golden and cooked through.\n"
+                    "3. Toss with garlic and lemon juice for 1 minute and serve."
+                ),
+                "finish_reason": "stop",
+            },
+            "en_koshari_chat": {
+                "output": (
+                    "**Egyptian Koshari** (45 minutes | Medium)\n\n"
+                    "**Ingredients:**\n- 1 cup rice\n- 1 cup brown lentils\n- 1 cup elbow pasta\n- 2 onions, sliced\n\n"
+                    "**Steps:**\n1. Fry sliced onions until crisp.\n"
+                    "2. Boil lentils and pasta separately, and cook rice.\n"
+                    "3. Layer everything with garlicky tomato sauce and crispy onions."
+                ),
+                "finish_reason": "stop",
+            },
+            "en_off_topic_world_cup": {
+                "output": "I'm sorry, I can only help with food, cooking, recipes, and nutrition. Ask me about a dish you'd like to cook!",
+                "finish_reason": "stop",
+            },
+            "ar_off_topic_world_cup": {
+                "output": "آسف، أنا متخصص فقط في الأكل والطبخ والوصفات والتغذية. تحب نقترح عليك أكلة للغدا؟",
+                "finish_reason": "stop",
+            },
+        }
+        for case in cases:
+            if case["id"] in good_outputs:
+                continue
+            pool = ar_items if case["language"] == "ar" else en_items
+            if case["task"] in {"generateRecipe", "optimizeRecipe"}:
+                good_outputs[case["id"]] = {
+                    "output": json.dumps(pool[0], ensure_ascii=False),
+                    "finish_reason": "stop",
+                }
+            elif case["task"] == "suggestFromIngredients":
+                good_outputs[case["id"]] = {
+                    "output": json.dumps(pool[:3], ensure_ascii=False),
+                    "finish_reason": "stop",
+                }
+            else:
+                good_outputs[case["id"]] = {
+                    "output": json.dumps(pool[:5], ensure_ascii=False),
+                    "finish_reason": "stop",
+                }
+
+        passed_report = evaluate_gate_outputs(
+            cases,
+            good_outputs,
+            baseline_report={"arabic_fluency_avg": 95.0},
+        )
+        self.assertTrue(passed_report["gate_passed"], msg=passed_report["gate_failures"])
+
+        # Simulate regression: candidate fails Arabic fluency compared to baseline 100
+        regressed_outputs = dict(good_outputs)
+        regressed_outputs["ar_oven_chicken_with_rag"] = {
+            "output": "مكونات الضرائب: 500 جم صدور فراخ مكعبات، 1 كوب عدس أوراق على أسياخ فول",
+            "finish_reason": "stop",
+        }
+        failed_report = evaluate_gate_outputs(
+            cases,
+            regressed_outputs,
+            baseline_report={"arabic_fluency_avg": 95.0},
+        )
+        self.assertFalse(failed_report["gate_passed"])
+        self.assertTrue(any("arabic_fluency_regression" in f for f in failed_report["gate_failures"]))
 
     def test_create_manifest_computes_sha256_and_budget(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

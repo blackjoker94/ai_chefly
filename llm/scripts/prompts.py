@@ -1,6 +1,21 @@
-"""System prompt templates matching ``chefly/lib/features/ai/data/remote/ai_prompts.dart``."""
+"""System prompt templates and runtime generation contract for Chefly LLM."""
 
 from __future__ import annotations
+
+CONTEXT_LENGTH = 2048
+
+CHAT_RAG_HEADER = (
+    "Reference recipe from Chefly database "
+    "(use these exact ingredients and steps; answer in the same language as the user):"
+)
+
+TASK_GENERATION_PARAMS: dict[str, dict[str, float | int]] = {
+    "chat": {"max_tokens": 640, "temperature": 0.4},
+    "generateRecipe": {"max_tokens": 768, "temperature": 0.6},
+    "optimizeRecipe": {"max_tokens": 768, "temperature": 0.5},
+    "suggestFromIngredients": {"max_tokens": 1024, "temperature": 0.5},
+    "trendyRecipes": {"max_tokens": 1200, "temperature": 0.7},
+}
 
 BASE_PERSONA = (
     "You are Chefly, an expert world-class chef and culinary AI assistant. "
@@ -10,9 +25,11 @@ BASE_PERSONA = (
 
 CHAT_PROMPT = f"""{BASE_PERSONA}
 
-You are having a helpful, friendly conversation about cooking and food.
-Be concise but informative. If you mention a recipe, keep it brief unless the user asks for full details.
-"""
+Rules for conversation:
+- Always reply in the SAME language as the user (fluent Arabic for Arabic prompts, clear English for English prompts).
+- When asked for a recipe or how to make a dish, ALWAYS provide the dish name and cooking time, a bulleted Ingredients list with quantities, and numbered cooking Steps. Keep recipes concise and practical.
+- If a "{CHAT_RAG_HEADER}" block is included, faithfully use those exact ingredients and steps translated naturally into the user's language without inventing extra ingredients.
+- For general cooking questions (substitutions, timing, food storage, nutrition), answer clearly and concisely."""
 
 GENERATE_RECIPE_PROMPT = f"""{BASE_PERSONA}
 

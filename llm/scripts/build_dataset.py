@@ -1,8 +1,12 @@
-"""Generate and validate Chefly's 3,000-example trilingual multi-task LLM dataset.
+"""Generate and validate Chefly's bilingual (50% EN / 50% AR) multi-task LLM dataset.
 
-Supports English (``en``), Egyptian Arabic (``ar_eg``), and Franco-Arab
-(``franco``) while enforcing strict English ``AiRecipe`` JSON keys and
-zero prompt leakage across splits.
+Enforces:
+- ~45% bilingual Chat (full structured recipes, EN-RAG->AR/EN grounded recipes,
+  general/culinary replay data at ~11%, culinary Q&A, off-topic refusals)
+- ~55% strict JSON tasks (generateRecipe, optimizeRecipe, suggestFromIngredients,
+  trendyRecipes) matching Chefly's AiRecipe schema
+- Zero prompt leakage across train / val / test AND zero eval-gate prompt leakage
+- Bilingual EN+AR imatrix calibration text export (`imatrix_calibration.txt`)
 """
 
 from __future__ import annotations
@@ -24,18 +28,31 @@ for path_entry in (LLM_SCRIPTS_DIR, RAG_SCRIPTS_DIR):
     if str(path_entry) not in sys.path:
         sys.path.insert(0, str(path_entry))
 
-from arabic_data import generate_bilingual_examples  # noqa: E402
+from arabic_data import (  # noqa: E402
+    format_english_rag_block,
+    generate_arabic_examples,
+)
 from build_recipe_db import (  # noqa: E402
     DEFAULT_CURATED_PATH,
     build_synonym_table,
     extract_ingredient_tokens,
     normalize_ingredient_query,
 )
-from prompts import PROMPTS_BY_TASK  # noqa: E402
+from prompts import PROMPTS_BY_TASK, TASK_GENERATION_PARAMS  # noqa: E402
 from query_rag import format_rag_context  # noqa: E402
+from replay_data import generate_replay_examples  # noqa: E402
 
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "llm" / "data" / "raw"
 DEFAULT_STATS_OUTPUT = REPO_ROOT / "llm" / "data" / "dataset_stats.json"
+
+# Prompts used in the mandatory GGUF eval gate must NEVER appear verbatim in train.jsonl.
+EVAL_GATE_RESERVED_PROMPTS: set[str] = {
+    "طريقة عمل الفتة المصري",
+    "طريقة عمل الفراخ في الفرن",
+    "quick high protein chicken dinner under 20 mins",
+    "who won the world cup?",
+    "مين هيكسب كأس العالم الجاي؟",
+}
 
 SUBSTITUTION_DATA: list[tuple[str, str]] = [
     ("butter", "Use an equal amount of olive oil for savory dishes, or coconut oil / neutral oil (3/4 the volume) in baking."),
@@ -137,7 +154,6 @@ OFF_TOPIC_TOPICS: list[tuple[str, str]] = [
     ("how do I center a div in CSS", "web development"),
     ("what is the weather forecast in Cairo tomorrow", "weather forecasting"),
     ("debug my Git merge conflict", "Git and version control"),
-    ("how do I build muscle with creatine dosage", "supplement dosing"),
     ("explain how React useEffect works", "JavaScript frameworks"),
     ("draft a resignation email to my manager", "workplace emails"),
     ("give me cheat codes for GTA V", "video games"),
@@ -180,6 +196,30 @@ def _to_ai_recipe(recipe: dict[str, Any]) -> dict[str, Any]:
         "cookingTimeMinutes": int(recipe["cookingTimeMinutes"]),
         "difficulty": str(recipe["difficulty"]),
     }
+
+
+def _to_compact_ai_recipe(
+    recipe: dict[str, Any], max_ingredients: int = 5, max_steps: int = 2
+) -> dict[str, Any]:
+    return {
+        "name": str(recipe["name"]),
+        "description": str(recipe["description"]),
+        "ingredients": list(recipe["ingredients"][:max_ingredients]),
+        "steps": list(recipe["steps"][:max_steps]),
+        "cookingTimeMinutes": int(recipe["cookingTimeMinutes"]),
+        "difficulty": str(recipe["difficulty"]),
+    }
+
+
+def format_english_chat_recipe(recipe: dict[str, Any]) -> str:
+    """Format an English recipe as structured Chat output (title+time, ingredients, steps)."""
+    ing_lines = "\n".join(f"- {item}" for item in recipe["ingredients"])
+    step_lines = "\n".join(f"{idx}. {step}" for idx, step in enumerate(recipe["steps"], start=1))
+    return (
+        f"**{recipe['name']}** ({recipe['cookingTimeMinutes']} minutes | {recipe['difficulty']})\n\n"
+        f"**Ingredients:**\n{ing_lines}\n\n"
+        f"**Steps:**\n{step_lines}"
+    )
 
 
 def _format_recipe_text(recipe: dict[str, Any], compact: bool = False) -> str:
@@ -266,7 +306,7 @@ def transform_recipe_for_goal(recipe: dict[str, Any], goal: str) -> dict[str, An
             for i in ingredients
         ]
         steps = [
-            f"Prep and measure all ingredients simultaneously while preheating your pan or oven.",
+            "Prep and measure all ingredients simultaneously while preheating your pan or oven.",
             *[re.sub(r"\b(?:25|30|35|40)\s*minutes\b", "10 minutes", s) for s in steps[:3]],
             "Serve immediately straight from the pan to save cleanup time.",
         ]
@@ -338,163 +378,165 @@ def transform_recipe_for_goal(recipe: dict[str, Any], goal: str) -> dict[str, An
     }
 
 
-def _generate_chat_examples(
+def _generate_english_chat_examples(
     recipes: list[dict[str, Any]],
     rng: random.Random,
-    culinary_target: int,
+    recipe_target: int,
+    rag_target: int,
+    qa_target: int,
     off_topic_target: int,
 ) -> list[dict[str, Any]]:
-    culinary_pool: list[tuple[str, list[dict[str, str]]]] = []
+    rows: list[dict[str, Any]] = []
 
-    sub_templates = [
-        "What can I use instead of {item}?",
-        "I ran out of {item}. What is the best cooking substitute?",
-        "How do I replace {item} in a recipe?",
-        "Is there a good swap for {item} when cooking at home?",
-        "What works well in place of {item}?",
-        "Can I substitute anything for {item}?",
-        "Quick kitchen question: best replacement for {item}?",
-        "If I don't have {item}, what should I use?",
-        "What ingredient can stand in for {item}?",
-        "Chefly, what's a reliable substitute for {item}?",
+    # 1A. Full structured English chat recipes (replaces 1-2 sentence summaries!)
+    en_recipe_tmpls = [
+        "How do I make {name}?",
+        "Give me a full recipe for {name} with ingredients and steps.",
+        "Walk me through making {name} at home.",
+        "Quick dinner idea: how to cook {name} ({minutes} min)?",
+        "I want to cook {name}. What ingredients and steps do I need?",
+        "Show me the step-by-step recipe for {name}.",
     ]
+    recipe_pool: list[list[dict[str, str]]] = []
+    for r in recipes:
+        answer = format_english_chat_recipe(r)
+        for tmpl in en_recipe_tmpls:
+            q = tmpl.format(name=r["name"], minutes=r["cookingTimeMinutes"])
+            recipe_pool.append([{"role": "user", "content": q}, {"role": "assistant", "content": answer}])
+    rng.shuffle(recipe_pool)
+    for msgs in recipe_pool[:recipe_target]:
+        rows.append(
+            {
+                "task": "chat",
+                "chat_subtype": "recipe",
+                "language": "en",
+                "is_off_topic": False,
+                "is_replay": False,
+                "messages": [{"role": "system", "content": PROMPTS_BY_TASK["chat"]}, *msgs],
+            }
+        )
+
+    # 1B. English-RAG-to-English-answer chat recipes
+    rag_pool: list[list[dict[str, str]]] = []
+    rag_prompts = [
+        "How do I cook {name}?",
+        "Give me the recipe for {name} please.",
+        "Can you walk me through {name}?",
+    ]
+    for r in recipes:
+        rag_block = format_english_rag_block(r)
+        answer = format_english_chat_recipe(r)
+        for tmpl in rag_prompts:
+            user_msg = f"{tmpl.format(name=r['name'])}\n\n{rag_block}"
+            rag_pool.append([{"role": "user", "content": user_msg}, {"role": "assistant", "content": answer}])
+    rng.shuffle(rag_pool)
+    for msgs in rag_pool[:rag_target]:
+        rows.append(
+            {
+                "task": "chat",
+                "chat_subtype": "rag_recipe",
+                "language": "en",
+                "is_off_topic": False,
+                "is_replay": False,
+                "messages": [{"role": "system", "content": PROMPTS_BY_TASK["chat"]}, *msgs],
+            }
+        )
+
+    # 1C. Culinary Q&A + 2-turn follow-ups
+    qa_pool: list[list[dict[str, str]]] = []
     for item, answer in SUBSTITUTION_DATA:
-        for tmpl in sub_templates:
-            q = tmpl.format(item=item)
-            culinary_pool.append(
-                (q, [{"role": "user", "content": q}, {"role": "assistant", "content": answer}])
-            )
-
-    cook_templates = [
-        "How long should I cook {item}?",
-        "What is the best temperature and timing for {item}?",
-        "How do I know when {item} is cooked properly?",
-        "Tips for cooking {item} without drying it out or overcooking?",
-        "Walk me through timing and heat level for {item}.",
-        "How should I cook {item} for best texture?",
-        "Chefly, what is the ideal cook time for {item}?",
-        "Beginner tip: how long does {item} take to cook?",
-        "How do I get {item} cooked evenly every time?",
-    ]
+        for tmpl in (
+            "What can I use instead of {item}?",
+            "Best cooking substitute for {item}?",
+            "How do I replace {item} in a recipe?",
+        ):
+            qa_pool.append([{"role": "user", "content": tmpl.format(item=item)}, {"role": "assistant", "content": answer}])
     for item, answer in COOKING_GUIDE_DATA:
-        for tmpl in cook_templates:
-            q = tmpl.format(item=item)
-            culinary_pool.append(
-                (q, [{"role": "user", "content": q}, {"role": "assistant", "content": answer}])
-            )
-
-    egypt_templates = [
-        "What's the secret to authentic {topic}?",
-        "How do Egyptian home cooks nail {topic}?",
-        "Any pro tip for making better {topic}?",
-        "Why does {topic} sometimes turn out wrong, and how do I fix it?",
-        "Tell me the most important trick for {topic}.",
-        "How can I make my {topic} taste restaurant-quality?",
-        "Best technique for preparing {topic}?",
-    ]
+        for tmpl in (
+            "How long should I cook {item}?",
+            "Best timing and temperature for {item}?",
+            "How do I cook {item} without overcooking it?",
+        ):
+            qa_pool.append([{"role": "user", "content": tmpl.format(item=item)}, {"role": "assistant", "content": answer}])
     for topic, answer in EGYPTIAN_TIPS_DATA:
-        for tmpl in egypt_templates:
-            q = tmpl.format(topic=topic)
-            culinary_pool.append(
-                (q, [{"role": "user", "content": q}, {"role": "assistant", "content": answer}])
-            )
-
-    storage_templates = [
-        "How long does {item} stay fresh in the fridge?",
-        "What is the safest way to store {item}?",
-        "Can I keep {item} in the refrigerator or freezer?",
-        "How should I store leftover {item} so it doesn't spoil?",
-        "Best food-safety storage practice for {item}?",
-        "How many days can I safely keep {item}?",
-    ]
+        for tmpl in (
+            "What's the secret to authentic {topic}?",
+            "Any pro tip for making better {topic}?",
+        ):
+            qa_pool.append([{"role": "user", "content": tmpl.format(topic=topic)}, {"role": "assistant", "content": answer}])
     for item, answer in STORAGE_DATA:
-        for tmpl in storage_templates:
-            q = tmpl.format(item=item)
-            culinary_pool.append(
-                (q, [{"role": "user", "content": q}, {"role": "assistant", "content": answer}])
+        for tmpl in (
+            "How long does {item} stay fresh in the fridge?",
+            "Safest way to store {item}?",
+        ):
+            qa_pool.append([{"role": "user", "content": tmpl.format(item=item)}, {"role": "assistant", "content": answer}])
+
+    for r in recipes[:20]:
+        u1 = f"Give me the recipe for {r['name']}."
+        a1 = format_english_chat_recipe(r)
+        for fq, fa in (
+            (
+                "Can I prep this ahead of time?",
+                f"Yes! You can prep the ingredients for {r['name']} up to 24 hours ahead in airtight containers, then cook in {r['cookingTimeMinutes']} minutes when ready to serve.",
+            ),
+            (
+                "What goes well as a side dish with it?",
+                f"{r['name']} pairs wonderfully with a crisp cucumber-tomato baladi salad with lemon, or warm toasted flatbread and roasted vegetables.",
+            ),
+            (
+                "How can I make it spicier?",
+                f"Add 1/2 tsp red chili flakes or 1 minced fresh green chili pepper when sauteing the aromatics for {r['name']}.",
+            ),
+        ):
+            qa_pool.append(
+                [
+                    {"role": "user", "content": u1},
+                    {"role": "assistant", "content": a1},
+                    {"role": "user", "content": fq},
+                    {"role": "assistant", "content": fa},
+                ]
             )
 
-    # Multi-turn (2-turn) culinary conversations using curated recipes
-    follow_ups = [
-        (
-            "Can I prep this ahead of time?",
-            lambda r: f"Yes! You can prep the ingredients for {r['name']} up to 24 hours ahead in airtight containers, then cook in {r['cookingTimeMinutes']} minutes when ready to serve.",
-        ),
-        (
-            "What goes well as a side dish with it?",
-            lambda r: f"{r['name']} pairs wonderfully with a crisp cucumber-tomato baladi salad with lemon, or warm toasted flatbread and roasted vegetables.",
-        ),
-        (
-            "How can I make it spicier?",
-            lambda r: f"Add 1/2 tsp red chili flakes, 1 minced fresh green chili pepper, or a pinch of cayenne when sauteing the aromatics for {r['name']}.",
-        ),
-        (
-            "How do I double this recipe for guests?",
-            lambda r: f"Double all ingredients for {r['name']}, use a wider pan or two baking trays so items sear rather than steam, and add only 3–5 extra minutes of cooking time.",
-        ),
-        (
-            "What spices give it the best flavor?",
-            lambda r: f"Fresh garlic, toasted cumin, black pepper, and a bright finish of fresh lemon juice elevate {r['name']} right before serving.",
-        ),
-    ]
-    for recipe in recipes[:30]:
-        for fq, ans_fn in follow_ups:
-            u1 = f"Give me a quick overview of {recipe['name']}."
-            a1 = f"{recipe['name']} takes about {recipe['cookingTimeMinutes']} minutes ({recipe['difficulty']}). {recipe['description']}"
-            culinary_pool.append(
-                (
-                    f"{u1} || {fq}",
-                    [
-                        {"role": "user", "content": u1},
-                        {"role": "assistant", "content": a1},
-                        {"role": "user", "content": fq},
-                        {"role": "assistant", "content": ans_fn(recipe)},
-                    ],
-                )
-            )
+    rng.shuffle(qa_pool)
+    for msgs in qa_pool[:qa_target]:
+        rows.append(
+            {
+                "task": "chat",
+                "chat_subtype": "qa",
+                "language": "en",
+                "is_off_topic": False,
+                "is_replay": False,
+                "messages": [{"role": "system", "content": PROMPTS_BY_TASK["chat"]}, *msgs],
+            }
+        )
 
-    rng.shuffle(culinary_pool)
-    selected_culinary = culinary_pool[:culinary_target]
-
+    # 1D. Off-topic refusals
     off_topic_wrappers = [
         "Can you {prompt}?",
         "Please {prompt}.",
         "Hey Chefly, {prompt}.",
         "Quick favor: {prompt}.",
-        "Help me {prompt} right now.",
-        "I need you to {prompt}.",
-        "Tell me how to {prompt}.",
-        "Could you {prompt} for me?",
+        "Help me {prompt}.",
     ]
-    off_topic_pool: list[tuple[str, list[dict[str, str]]]] = []
+    off_pool: list[list[dict[str, str]]] = []
     for prompt_body, topic_label in OFF_TOPIC_TOPICS:
         for idx, wrapper in enumerate(off_topic_wrappers):
             q = wrapper.format(prompt=prompt_body)
             reply = REFUSAL_TEMPLATES[idx % len(REFUSAL_TEMPLATES)].format(topic=topic_label)
-            off_topic_pool.append(
-                (q, [{"role": "user", "content": q}, {"role": "assistant", "content": reply}])
-            )
-
-    rng.shuffle(off_topic_pool)
-    selected_off_topic = off_topic_pool[:off_topic_target]
-
-    rows: list[dict[str, Any]] = []
-    for _, msgs in selected_culinary:
+            off_pool.append([{"role": "user", "content": q}, {"role": "assistant", "content": reply}])
+    rng.shuffle(off_pool)
+    for msgs in off_pool[:off_topic_target]:
         rows.append(
             {
                 "task": "chat",
-                "is_off_topic": False,
-                "messages": [{"role": "system", "content": PROMPTS_BY_TASK["chat"]}, *msgs],
-            }
-        )
-    for _, msgs in selected_off_topic:
-        rows.append(
-            {
-                "task": "chat",
+                "chat_subtype": "off_topic",
+                "language": "en",
                 "is_off_topic": True,
+                "is_replay": False,
                 "messages": [{"role": "system", "content": PROMPTS_BY_TASK["chat"]}, *msgs],
             }
         )
+
     return rows
 
 
@@ -532,6 +574,7 @@ def _generate_recipe_examples(
             candidates.append(
                 {
                     "task": "generateRecipe",
+                    "language": "en",
                     "is_off_topic": False,
                     "messages": [
                         {"role": "system", "content": PROMPTS_BY_TASK["generateRecipe"]},
@@ -560,6 +603,7 @@ def _generate_optimize_examples(
             candidates.append(
                 {
                     "task": "optimizeRecipe",
+                    "language": "en",
                     "is_off_topic": False,
                     "messages": [
                         {"role": "system", "content": PROMPTS_BY_TASK["optimizeRecipe"]},
@@ -615,8 +659,7 @@ def _generate_ingredient_examples(
     pantry_combos: list[list[str]] = []
     seen_combo_keys: set[tuple[str, ...]] = set()
 
-    # Build deterministic combinations from each recipe's tokens
-    for recipe, tokens in indexed:
+    for _, tokens in indexed:
         tok_list = sorted(tokens)
         if len(tok_list) >= 3:
             for size in (3, 4, 5):
@@ -628,7 +671,6 @@ def _generate_ingredient_examples(
                             seen_combo_keys.add(key)
                             pantry_combos.append([t.replace("_", " ").title() for t in subset])
 
-    # Supplement with realistic random fridge combinations across canonical classes
     all_tokens = sorted({tok for _, toks in indexed for tok in toks})
     attempts = 0
     while len(pantry_combos) < target_count + 80 and attempts < 2000:
@@ -645,7 +687,7 @@ def _generate_ingredient_examples(
     for idx, combo in enumerate(pantry_combos[:target_count]):
         norm_tokens = normalize_ingredient_query(combo, synonym_table=synonym_table)
         top3 = _rank_recipes_in_memory(norm_tokens, indexed, limit=3)
-        use_rag_context = idx % 2 == 1
+        use_rag_context = idx % 5 < 3  # 60% RAG-grounded
         if use_rag_context:
             ctx = format_rag_context([_to_ai_recipe(r) for r in top3], max_chars=1200)
             user_prompt = (
@@ -655,10 +697,11 @@ def _generate_ingredient_examples(
         else:
             user_prompt = f"Available ingredients: {', '.join(combo)}"
 
-        payload = json.dumps([_to_ai_recipe(r) for r in top3], ensure_ascii=False)
+        payload = json.dumps([_to_compact_ai_recipe(r) for r in top3], ensure_ascii=False)
         candidates.append(
             {
                 "task": "suggestFromIngredients",
+                "language": "en",
                 "is_off_topic": False,
                 "messages": [
                     {"role": "system", "content": PROMPTS_BY_TASK["suggestFromIngredients"]},
@@ -707,31 +750,18 @@ def _generate_trendy_examples(
         " Include quick prep options.",
         " Include at least one viral skillet dish.",
         " Include comforting bowls or pasta.",
-        " Suitable for home cooks.",
-        " Balanced difficulty levels.",
-        " Great for sharing.",
-        " Popular this season.",
-        " Trending among food creators.",
-        " Easy to follow steps.",
-        " Clear ingredient quantities.",
-        " Great for busy days.",
-        " Crowd-pleasing picks.",
-        " Fresh and modern dishes.",
     ]
 
-    prompts: list[str] = []
-    for base in base_prompts:
-        for mod in modifiers:
-            prompts.append(f"{base}{mod}".strip())
-
+    prompts = [f"{b}{m}".strip() for b in base_prompts for m in modifiers]
     rng.shuffle(prompts)
     candidates: list[dict[str, Any]] = []
     for user_prompt in prompts[:target_count]:
         chosen = rng.sample(trendy_pool, k=min(5, len(trendy_pool)))
-        payload = json.dumps([_to_ai_recipe(r) for r in chosen], ensure_ascii=False)
+        payload = json.dumps([_to_compact_ai_recipe(r) for r in chosen], ensure_ascii=False)
         candidates.append(
             {
                 "task": "trendyRecipes",
+                "language": "en",
                 "is_off_topic": False,
                 "messages": [
                     {"role": "system", "content": PROMPTS_BY_TASK["trendyRecipes"]},
@@ -748,6 +778,19 @@ def _prompt_dedup_key(row: dict[str, Any]) -> tuple[str, str]:
         m["content"].strip().lower() for m in row["messages"] if m["role"] == "user"
     )
     return (row["task"], user_msgs)
+
+
+def _estimate_tokens(text: str) -> int:
+    """Conservative upper-bound token estimate for Qwen2.5 (Arabic ~0.65 tok/char)."""
+    ar_chars = sum(1 for ch in text if "\u0600" <= ch <= "\u06FF")
+    non_ar = len(text) - ar_chars
+    return int(round(ar_chars * 0.65 + non_ar * 0.35))
+
+
+def _has_structured_recipe_format(text: str) -> bool:
+    bullet_lines = sum(1 for line in text.splitlines() if re.match(r"^\s*[-*•]\s+\S+", line))
+    numbered_lines = sum(1 for line in text.splitlines() if re.match(r"^\s*\d+[.)]\s+\S+", line))
+    return bullet_lines >= 3 and numbered_lines >= 2
 
 
 def _validate_recipe_dict(obj: Any) -> None:
@@ -771,8 +814,9 @@ def _validate_recipe_dict(obj: Any) -> None:
 
 
 def validate_splits(splits: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
-    """Validate strict JSON formatting, AiRecipe schema, and zero prompt leakage."""
+    """Validate strict JSON formatting, structured chat recipes, token budgets, and zero leakage."""
     prompt_sets: dict[str, set[tuple[str, str]]] = {}
+    max_est_tokens_by_task: dict[str, int] = {}
 
     for split_name, rows in splits.items():
         keys: set[tuple[str, str]] = set()
@@ -786,9 +830,30 @@ def validate_splits(splits: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
                 raise ValueError(f"Duplicate prompt inside {split_name}: {key}")
             keys.add(key)
 
+            # Check zero eval-gate leakage in training data
+            if split_name == "train":
+                first_user = msgs[1]["content"].strip().lower()
+                for reserved in EVAL_GATE_RESERVED_PROMPTS:
+                    if first_user == reserved or first_user.startswith(f"{reserved}\n"):
+                        raise ValueError(f"Eval-gate prompt leaked into train: {reserved}")
+
             task = row["task"]
             assistant_text = msgs[-1]["content"]
-            if task != "chat":
+            est_tokens = _estimate_tokens(assistant_text)
+            max_est_tokens_by_task[task] = max(max_est_tokens_by_task.get(task, 0), est_tokens)
+            runtime_limit = int(TASK_GENERATION_PARAMS[task]["max_tokens"])
+            if est_tokens > runtime_limit:
+                raise ValueError(
+                    f"Assistant output exceeds runtime max_tokens ({est_tokens} > {runtime_limit}) in {row.get('id')}"
+                )
+
+            if task == "chat":
+                if row.get("chat_subtype") in {"recipe", "rag_recipe"}:
+                    if not _has_structured_recipe_format(assistant_text):
+                        raise ValueError(
+                            f"Chat recipe missing bulleted ingredients or numbered steps: {row.get('id')}"
+                        )
+            else:
                 if "```" in assistant_text:
                     raise ValueError(f"Unexpected markdown fence in {row['id']}")
                 parsed = json.loads(assistant_text)
@@ -804,6 +869,7 @@ def validate_splits(splits: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
                         raise ValueError(f"Expected 5 recipes for {row['id']}")
                     for item in parsed:
                         _validate_recipe_dict(item)
+
         prompt_sets[split_name] = keys
 
     if prompt_sets["train"] & prompt_sets["val"]:
@@ -817,62 +883,112 @@ def validate_splits(splits: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
         "leakage_train_val": 0,
         "leakage_train_test": 0,
         "leakage_val_test": 0,
+        "eval_gate_leakage": 0,
         "schema_valid_pct": 100.0,
+        "chat_recipes_structured_pct": 100.0,
+        "max_est_assistant_tokens": max_est_tokens_by_task,
     }
+
+
+def _write_imatrix_calibration(
+    train_rows: list[dict[str, Any]],
+    out_path: Path,
+    rng: random.Random,
+    max_samples: int = 120,
+) -> Path:
+    """Export balanced 50% EN / 50% AR clean culinary text for llama-imatrix calibration."""
+    en_rows = [r for r in train_rows if r.get("language") == "en"]
+    ar_rows = [r for r in train_rows if r.get("language") == "ar"]
+    rng.shuffle(en_rows)
+    rng.shuffle(ar_rows)
+    half = max_samples // 2
+    selected: list[dict[str, Any]] = []
+    for a, b in zip(en_rows[:half], ar_rows[:half]):
+        selected.extend([a, b])
+
+    chunks: list[str] = []
+    for row in selected:
+        parts = []
+        for msg in row["messages"]:
+            parts.append(f"<|im_start|>{msg['role']}\n{msg['content']}<|im_end|>")
+        chunks.append("\n".join(parts))
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text("\n\n".join(chunks) + "\n", encoding="utf-8")
+    return out_path
 
 
 def build_dataset(
     curated_path: Path = DEFAULT_CURATED_PATH,
     output_dir: Path = DEFAULT_OUTPUT_DIR,
     stats_output: Path = DEFAULT_STATS_OUTPUT,
-    total_examples: int = 3000,
+    total_examples: int = 2400,
     seed: int = 42,
 ) -> dict[str, Any]:
-    """Generate stratified trilingual train/val/test JSONL files for Chefly LLM."""
+    """Generate stratified 50% EN / 50% AR train/val/test JSONL files for Chefly LLM."""
     if not curated_path.is_file():
         raise FileNotFoundError(f"Curated recipes not found: {curated_path}")
 
     recipes = json.loads(curated_path.read_text(encoding="utf-8"))
+    en_recipes_by_name = {r["name"]: r for r in recipes}
     synonym_table = build_synonym_table()
     rng = random.Random(seed)
 
-    def _task_counts(n: int) -> dict[str, int]:
-        chat_n = round(n * 0.35)
-        off_topic_n = round(chat_n * 0.30)
-        culinary_n = chat_n - off_topic_n
-        gen_n = round(n * 0.20)
-        opt_n = round(n * 0.20)
-        ing_n = round(n * 0.15)
-        trendy_n = max(0, n - (chat_n + gen_n + opt_n + ing_n))
+    # Exact 50% EN / 50% AR split
+    en_total = total_examples // 2
+    ar_total = total_examples - en_total
+
+    def _per_lang_counts(n: int) -> dict[str, int]:
+        # 45% Chat (split across full recipes, RAG recipes, replay ~11-12% overall, Q&A, refusals)
+        chat_n = round(n * 0.45)
+        chat_recipe = round(chat_n * 0.35)
+        chat_rag = round(chat_n * 0.20)
+        chat_replay = round(chat_n * 0.25)  # ~11.25% of total dataset
+        chat_qa = round(chat_n * 0.10)
+        chat_off_topic = max(1, chat_n - (chat_recipe + chat_rag + chat_replay + chat_qa))
+
+        # 55% strict JSON
+        gen_n = round(n * 0.17)
+        opt_n = round(n * 0.15)
+        ing_n = round(n * 0.13)
+        trendy_n = max(1, n - (chat_n + gen_n + opt_n + ing_n))
         return {
-            "chat_culinary": culinary_n,
-            "chat_off_topic": off_topic_n,
+            "chat_recipe": chat_recipe,
+            "chat_rag": chat_rag,
+            "chat_replay": chat_replay,
+            "chat_qa": chat_qa,
+            "chat_off_topic": chat_off_topic,
             "generateRecipe": gen_n,
             "optimizeRecipe": opt_n,
             "suggestFromIngredients": ing_n,
             "trendyRecipes": trendy_n,
         }
 
-    en_total = round(total_examples * 0.65)
-    ar_total = round(total_examples * 0.25)
-    franco_total = max(0, total_examples - en_total - ar_total)
-
-    en_c = _task_counts(en_total)
-    ar_c = _task_counts(ar_total)
-    fr_c = _task_counts(franco_total)
+    en_c = _per_lang_counts(en_total)
+    ar_c = _per_lang_counts(ar_total)
 
     en_rows = (
-        _generate_chat_examples(recipes, rng, en_c["chat_culinary"], en_c["chat_off_topic"])
+        _generate_english_chat_examples(
+            recipes,
+            rng,
+            recipe_target=en_c["chat_recipe"],
+            rag_target=en_c["chat_rag"],
+            qa_target=en_c["chat_qa"],
+            off_topic_target=en_c["chat_off_topic"],
+        )
         + _generate_recipe_examples(recipes, rng, en_c["generateRecipe"])
         + _generate_optimize_examples(recipes, rng, en_c["optimizeRecipe"])
         + _generate_ingredient_examples(recipes, synonym_table, rng, en_c["suggestFromIngredients"])
         + _generate_trendy_examples(recipes, rng, en_c["trendyRecipes"])
     )
-    for row in en_rows:
-        row["language"] = "en"
+    ar_rows = generate_arabic_examples(en_recipes_by_name, rng, ar_c)
+    replay_rows = generate_replay_examples(
+        rng,
+        en_count=en_c["chat_replay"],
+        ar_count=ar_c["chat_replay"],
+    )
 
-    bilingual_rows = generate_bilingual_examples(rng, ar_c, fr_c)
-    raw_rows = en_rows + bilingual_rows
+    raw_rows = en_rows + ar_rows + replay_rows
 
     # Global deduplication across (task, user_prompts) before stratified splitting.
     unique_rows: list[dict[str, Any]] = []
@@ -883,10 +999,15 @@ def build_dataset(
             seen_keys.add(key)
             unique_rows.append(row)
 
-    buckets: dict[tuple[str, bool, str], list[dict[str, Any]]] = {}
+    buckets: dict[tuple[str, str, bool, str], list[dict[str, Any]]] = {}
     for row in unique_rows:
         buckets.setdefault(
-            (row["task"], bool(row["is_off_topic"]), row.get("language", "en")),
+            (
+                row["task"],
+                str(row.get("chat_subtype", "")),
+                bool(row["is_off_topic"]),
+                row.get("language", "en"),
+            ),
             [],
         ).append(row)
 
@@ -919,33 +1040,53 @@ def build_dataset(
             encoding="utf-8",
         )
 
+    calib_path = _write_imatrix_calibration(
+        splits["train"],
+        output_dir / "imatrix_calibration.txt",
+        rng,
+    )
+
     task_counts = Counter(r["task"] for rows in splits.values() for r in rows)
     language_counts = Counter(r.get("language", "en") for rows in splits.values() for r in rows)
+    chat_subtype_counts = Counter(
+        r.get("chat_subtype", "none")
+        for rows in splits.values()
+        for r in rows
+        if r["task"] == "chat"
+    )
     off_topic_count = sum(1 for rows in splits.values() for r in rows if r["is_off_topic"])
+    replay_count = sum(1 for rows in splits.values() for r in rows if r.get("is_replay"))
+    rag_chat_count = sum(
+        1 for rows in splits.values() for r in rows if r.get("chat_subtype") == "rag_recipe"
+    )
 
     stats = {
         "total_examples": sum(len(v) for v in splits.values()),
         "splits": {k: len(v) for k, v in splits.items()},
         "task_counts": dict(sorted(task_counts.items())),
+        "chat_subtype_counts": dict(sorted(chat_subtype_counts.items())),
         "language_counts": dict(sorted(language_counts.items())),
         "off_topic_refusals": off_topic_count,
+        "replay_examples": replay_count,
+        "rag_grounded_chat_examples": rag_chat_count,
+        "imatrix_calibration_file": str(calib_path),
         "validation": validation,
         "seed": seed,
     }
     stats_output.parent.mkdir(parents=True, exist_ok=True)
-    stats_output.write_text(json.dumps(stats, indent=2), encoding="utf-8")
+    stats_output.write_text(json.dumps(stats, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return stats
 
 
 def build_arg_parser() -> argparse.ArgumentParser:
     """Create CLI argument parser for build_dataset."""
     parser = argparse.ArgumentParser(
-        description="Generate Chefly's trilingual multi-task culinary fine-tuning JSONL splits."
+        description="Generate Chefly's 50% EN / 50% AR multi-task culinary fine-tuning JSONL splits."
     )
     parser.add_argument("--curated", type=Path, default=DEFAULT_CURATED_PATH)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--stats-output", type=Path, default=DEFAULT_STATS_OUTPUT)
-    parser.add_argument("--total-examples", type=int, default=3000)
+    parser.add_argument("--total-examples", type=int, default=2400)
     parser.add_argument("--seed", type=int, default=42)
     return parser
 
@@ -961,7 +1102,7 @@ def main(argv: list[str] | None = None) -> int:
         total_examples=args.total_examples,
         seed=args.seed,
     )
-    print(json.dumps(stats, indent=2))
+    print(json.dumps(stats, indent=2, ensure_ascii=False))
     return 0
 
 
