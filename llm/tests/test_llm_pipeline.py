@@ -26,7 +26,7 @@ from evaluate_model import (  # noqa: E402
 )
 from gguf_eval_gate import build_gate_cases, evaluate_gate_outputs  # noqa: E402
 from prompts import CHAT_RAG_HEADER  # noqa: E402
-from train_lora import mask_non_assistant_labels  # noqa: E402
+from train_lora import _resolve_warmup_kwargs, mask_non_assistant_labels  # noqa: E402
 
 
 class LlmPipelineTests(unittest.TestCase):
@@ -388,6 +388,19 @@ class LlmPipelineTests(unittest.TestCase):
                 {"overall_pass_pct": 96.0, "valid_json_pct": 98.0},
             )
             self.assertIn("+41.0%", report)
+
+    def test_resolve_warmup_kwargs_supports_transformers_v4_and_v5(self) -> None:
+        class _FakeV4TrainingArgs:
+            def __init__(self, warmup_ratio: float = 0.0, warmup_steps: int = 0) -> None:
+                self.warmup_ratio = warmup_ratio
+                self.warmup_steps = warmup_steps
+
+        class _FakeV5TrainingArgs:
+            def __init__(self, warmup_steps: float | int = 0) -> None:
+                self.warmup_steps = warmup_steps
+
+        self.assertEqual(_resolve_warmup_kwargs(_FakeV4TrainingArgs, 0.08), {"warmup_ratio": 0.08})
+        self.assertEqual(_resolve_warmup_kwargs(_FakeV5TrainingArgs, 0.08), {"warmup_steps": 0.08})
 
 
 if __name__ == "__main__":

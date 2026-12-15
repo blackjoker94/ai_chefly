@@ -13,6 +13,7 @@ Key safeguards against catastrophic forgetting and broken stopping:
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import sys
 from pathlib import Path
@@ -55,6 +56,14 @@ def mask_non_assistant_labels(
         else:
             i += 1
     return labels
+
+
+def _resolve_warmup_kwargs(training_args_cls: Any, warmup_ratio: float) -> dict[str, float]:
+    """Return ``warmup_ratio`` on Transformers v4 or ``warmup_steps`` (float ratio) on v5+."""
+    params = inspect.signature(training_args_cls.__init__).parameters
+    if "warmup_ratio" in params:
+        return {"warmup_ratio": warmup_ratio}
+    return {"warmup_steps": warmup_ratio}
 
 
 def _load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -138,6 +147,7 @@ def train_and_merge(
 ) -> dict[str, Any]:
     """Run conservative LoRA training with assistant-only masking and FP16 merge."""
     import torch
+    import transformers
     from datasets import Dataset
     from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
     from transformers import (
@@ -194,9 +204,14 @@ def train_and_merge(
     train_ds = Dataset.from_list(train_records)
     val_ds = Dataset.from_list(val_records)
 
+    try:
+        dtype_kwarg = "dtype" if int(transformers.__version__.split(".", 1)[0]) >= 5 else "torch_dtype"
+    except ValueError:
+        dtype_kwarg = "torch_dtype"
+
     model_kwargs: dict[str, Any] = {
         "device_map": "auto",
-        "torch_dtype": compute_dtype,
+        dtype_kwarg: compute_dtype,
     }
     if load_in_4bit:
         model_kwargs["quantization_config"] = BitsAndBytesConfig(
@@ -247,7 +262,7 @@ def train_and_merge(
         num_train_epochs=float(train_cfg["num_train_epochs"]),
         learning_rate=float(train_cfg["learning_rate"]),
         lr_scheduler_type=str(train_cfg["lr_scheduler_type"]),
-        warmup_ratio=float(train_cfg["warmup_ratio"]),
+        **_resolve_warmup_kwargs(TrainingArguments, float(train_cfg["warmup_ratio"])),
         per_device_train_batch_size=int(train_cfg["per_device_train_batch_size"]),
         per_device_eval_batch_size=int(train_cfg["per_device_eval_batch_size"]),
         gradient_accumulation_steps=int(train_cfg["gradient_accumulation_steps"]),
@@ -299,8 +314,8 @@ def train_and_merge(
         # Always merge onto clean FP16 base weights (never NF4) to avoid dequantization drift
         base_fp16 = AutoModelForCausalLM.from_pretrained(
             base_model,
-            torch_dtype=torch.float16,
             device_map="cpu",
+            **{dtype_kwarg: torch.float16},
         )
         peft_loaded = PeftModel.from_pretrained(base_fp16, str(lora_dir))
         merged = peft_loaded.merge_and_unload()
