@@ -75,7 +75,7 @@ BIN_DIR="$LLAMA_CPP_DIR/build/bin"
 if [[ ! -x "$BIN_DIR/llama-imatrix" || ! -x "$BIN_DIR/llama-quantize" ]]; then
   CMAKE_FLAGS=(-DGGML_CUDA=OFF)
   if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi >/dev/null 2>&1; then
-    CMAKE_FLAGS=(-DGGML_CUDA=ON)
+    CMAKE_FLAGS=(-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=native)
   fi
   cmake -S "$LLAMA_CPP_DIR" -B "$LLAMA_CPP_DIR/build" "${CMAKE_FLAGS[@]}"
   cmake --build "$LLAMA_CPP_DIR/build" --config Release --target llama-imatrix llama-quantize -j"$(nproc)"
