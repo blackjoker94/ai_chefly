@@ -655,12 +655,21 @@ def _run_inference(
         return predictions
 
     if backend == "gguf":
-        from llama_cpp import Llama
+        import llama_cpp
 
-        llm = Llama(
+        supports_gpu = getattr(llama_cpp, "llama_supports_gpu_offload", None)
+        effective_gpu_layers = -1
+        if callable(supports_gpu) and not supports_gpu():
+            print(
+                "[gguf] llama-cpp-python built without GPU offload; falling back to n_gpu_layers=0",
+                flush=True,
+            )
+            effective_gpu_layers = 0
+
+        llm = llama_cpp.Llama(
             model_path=model_ref,
             n_ctx=CONTEXT_LENGTH,
-            n_gpu_layers=-1,
+            n_gpu_layers=effective_gpu_layers,
             chat_format="chatml",
             verbose=False,
         )

@@ -469,7 +469,7 @@ def run_gguf_gate(
     min_json_pass_pct: float = 95.0,
 ) -> dict[str, Any]:
     """Run live llama.cpp inference on a final ``.gguf`` file and evaluate the gate."""
-    from llama_cpp import Llama
+    import llama_cpp
 
     if not model_path.is_file():
         raise FileNotFoundError(f"GGUF file not found: {model_path}")
@@ -480,10 +480,19 @@ def run_gguf_gate(
         else None
     )
 
-    llm = Llama(
+    supports_gpu = getattr(llama_cpp, "llama_supports_gpu_offload", None)
+    effective_gpu_layers = n_gpu_layers
+    if n_gpu_layers != 0 and callable(supports_gpu) and not supports_gpu():
+        print(
+            "[gate] llama-cpp-python built without GPU offload; falling back to n_gpu_layers=0",
+            flush=True,
+        )
+        effective_gpu_layers = 0
+
+    llm = llama_cpp.Llama(
         model_path=str(model_path),
         n_ctx=CONTEXT_LENGTH,
-        n_gpu_layers=n_gpu_layers,
+        n_gpu_layers=effective_gpu_layers,
         chat_format="chatml",
         verbose=False,
     )
