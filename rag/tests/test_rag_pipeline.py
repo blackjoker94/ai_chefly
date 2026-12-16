@@ -13,7 +13,7 @@ SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
-from build_recipe_db import build_recipe_db, extract_ingredient_tokens  # noqa: E402
+from build_recipe_db import DEFAULT_DB_PATH, build_recipe_db, extract_ingredient_tokens  # noqa: E402
 from query_rag import (  # noqa: E402
     format_rag_context,
     get_trendy_recipes,
@@ -210,6 +210,44 @@ class RagPipelineTests(unittest.TestCase):
 
             self.assertEqual(ar_search[0]["name"], "Egyptian Koshari")
             self.assertEqual(franco_search[0]["name"], "Egyptian Koshari")
+
+    def test_bilingual_prefer_arabic_retrieval_and_formatting(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            curated = tmp_path / "curated.json"
+            db_path = tmp_path / "recipes.db"
+            sample = _sample_recipes()
+            sample[0]["name_ar"] = "شكشوكة سريعة"
+            sample[0]["description_ar"] = "بيض في صلصة الطماطم والبصل المتبلة."
+            sample[0]["ingredients_ar"] = ["4 بيضات كبيرة", "3 طماطم ناضجة", "1 بصلة", "2 فص توم"]
+            sample[0]["steps_ar"] = ["شوح البصل والتوم.", "اترك الطماطم تتسبك.", "اكسر البيض في الصلصة."]
+            curated.write_text(json.dumps(sample, ensure_ascii=False), encoding="utf-8")
+            summary = build_recipe_db(output_path=db_path, curated_path=curated)
+            self.assertEqual(summary["arabic_translated_count"], 1)
+
+            en_res = search_recipes(db_path, "shakshuka", limit=1, prefer_arabic=False)
+            ar_res = search_recipes(db_path, "شكشوكة", limit=1, prefer_arabic=True)
+            ar_ing = suggest_from_ingredients(db_path, ["بيض", "طماطم"], limit=1, prefer_arabic=True)
+
+            self.assertEqual(en_res[0]["name"], "Quick Shakshuka")
+            self.assertEqual(ar_res[0]["name"], "شكشوكة سريعة")
+            self.assertEqual(ar_ing[0]["name"], "شكشوكة سريعة")
+            self.assertIn("4 بيضات كبيرة", ar_res[0]["ingredients"])
+
+            ctx = format_rag_context(ar_res, max_chars=800, full_recipe=True, prefer_arabic=True)
+            self.assertIn("المكونات:", ctx)
+            self.assertIn("الخطوات:", ctx)
+            self.assertIn("3. اكسر البيض في الصلصة.", ctx)
+
+    def test_real_recipes_db_returns_arabic_fattah_and_oven_chicken(self) -> None:
+        self.assertTrue(DEFAULT_DB_PATH.is_file())
+        fattah = search_recipes(DEFAULT_DB_PATH, "طريقة عمل الفتة المصري", limit=1, prefer_arabic=True)
+        chicken = search_recipes(DEFAULT_DB_PATH, "طريقة عمل الفراخ في الفرن", limit=1, prefer_arabic=True)
+
+        self.assertEqual(fattah[0]["name"], "الفتة المصري باللحمة")
+        self.assertTrue(any("خل" in ing for ing in fattah[0]["ingredients"]))
+        self.assertEqual(chicken[0]["name"], "فراخ مشوية في الفرن بالتوم والجزر والبطاطس")
+        self.assertTrue(any("جزر" in ing for ing in chicken[0]["ingredients"]))
 
 
 if __name__ == "__main__":

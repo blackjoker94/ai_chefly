@@ -475,6 +475,7 @@ RECIPE_ARABIC_ALIASES: dict[str, str] = {
     "banana-oat-pancakes": "بان كيك شوفان وموز فطار صحي سريع",
     "10-minute-tomato-garlic-egg-scramble": "بيض بالطماطم والبصل سريع فطار",
     "20-minute-one-pan-garlic-chicken-and-rice": "فراخ بالتوم والرز في طاسه واحده سريع",
+    "garlic-herb-roasted-chicken-and-carrots": "فراخ مشويه في الفرن بالجزر والبطاطس والتوم صينيه فراخ فرن",
 }
 
 
@@ -690,12 +691,21 @@ def normalize_recipe_record(
     if not tokens:
         return None
 
+    name_ar = re.sub(r"\s+", " ", str(raw.get("name_ar") or "").strip())
+    description_ar = re.sub(r"\s+", " ", str(raw.get("description_ar") or "").strip())
+    ingredients_ar = _parse_string_list(raw.get("ingredients_ar"))
+    steps_ar = _parse_string_list(raw.get("steps_ar"))
+
     return {
         "slug": _slugify(name),
         "name": name,
         "description": description,
         "ingredients": ingredients,
         "steps": steps,
+        "name_ar": name_ar,
+        "description_ar": description_ar,
+        "ingredients_ar": ingredients_ar,
+        "steps_ar": steps_ar,
         "cookingTimeMinutes": minutes,
         "difficulty": difficulty,
         "cuisine": cuisine,
@@ -784,6 +794,10 @@ def build_recipe_db(
                 description TEXT NOT NULL,
                 ingredients_json TEXT NOT NULL,
                 steps_json TEXT NOT NULL,
+                name_ar TEXT NOT NULL DEFAULT '',
+                description_ar TEXT NOT NULL DEFAULT '',
+                ingredients_ar_json TEXT NOT NULL DEFAULT '[]',
+                steps_ar_json TEXT NOT NULL DEFAULT '[]',
                 cooking_time_minutes INTEGER NOT NULL CHECK(cooking_time_minutes > 0),
                 difficulty TEXT NOT NULL CHECK(difficulty IN ('Easy', 'Medium', 'Hard')),
                 cuisine TEXT NOT NULL,
@@ -822,15 +836,23 @@ def build_recipe_db(
         unique_tokens: set[str] = set()
         egyptian_count = 0
         trendy_count = 0
+        arabic_translated_count = 0
 
         for recipe in deduped.values():
+            has_arabic_translation = bool(
+                recipe["name_ar"] and recipe["ingredients_ar"] and recipe["steps_ar"]
+            )
+            if has_arabic_translation:
+                arabic_translated_count += 1
+
             cur = conn.execute(
                 """
                 INSERT INTO recipes (
                     slug, name, description, ingredients_json, steps_json,
+                    name_ar, description_ar, ingredients_ar_json, steps_ar_json,
                     cooking_time_minutes, difficulty, cuisine, tags_json,
                     is_trendy, ingredient_count, source
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     recipe["slug"],
@@ -838,6 +860,10 @@ def build_recipe_db(
                     recipe["description"],
                     json.dumps(recipe["ingredients"], ensure_ascii=False),
                     json.dumps(recipe["steps"], ensure_ascii=False),
+                    recipe["name_ar"],
+                    recipe["description_ar"],
+                    json.dumps(recipe["ingredients_ar"], ensure_ascii=False),
+                    json.dumps(recipe["steps_ar"], ensure_ascii=False),
                     recipe["cookingTimeMinutes"],
                     recipe["difficulty"],
                     recipe["cuisine"],
@@ -865,7 +891,7 @@ def build_recipe_db(
                 f"{' '.join(recipe['tags'])} {arabic_alias_terms}".strip()
             )
             normalized_ings = normalize_arabic_text(
-                f"{' '.join(recipe['ingredients'])} {arabic_ing_terms}".strip()
+                f"{' '.join(recipe['ingredients'])} {' '.join(recipe['ingredients_ar'])} {arabic_ing_terms}".strip()
             )
 
             conn.execute(
@@ -876,8 +902,8 @@ def build_recipe_db(
                 """,
                 (
                     recipe_id,
-                    normalize_arabic_text(recipe["name"]),
-                    normalize_arabic_text(recipe["description"]),
+                    normalize_arabic_text(f"{recipe['name']} {recipe['name_ar']}".strip()),
+                    normalize_arabic_text(f"{recipe['description']} {recipe['description_ar']}".strip()),
                     normalized_ings,
                     normalize_arabic_text(recipe["cuisine"]),
                     normalized_tags,
@@ -890,9 +916,10 @@ def build_recipe_db(
                 trendy_count += 1
 
         meta_rows = [
-            ("schema_version", "1"),
+            ("schema_version", "2"),
             ("built_at_utc", datetime.now(timezone.utc).isoformat()),
             ("total_recipes", str(len(deduped))),
+            ("arabic_translated_count", str(arabic_translated_count)),
             ("trendy_count", str(trendy_count)),
             ("egyptian_count", str(egyptian_count)),
             ("unique_tokens", str(len(unique_tokens))),
@@ -909,6 +936,7 @@ def build_recipe_db(
     return {
         "output_path": str(output_path.resolve()),
         "total_recipes": len(deduped),
+        "arabic_translated_count": arabic_translated_count,
         "egyptian_count": egyptian_count,
         "trendy_count": trendy_count,
         "unique_ingredient_tokens": len(unique_tokens),

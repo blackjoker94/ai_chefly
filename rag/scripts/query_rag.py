@@ -40,15 +40,40 @@ def sanitize_fts_query(raw_query: str, use_or: bool = False) -> str:
     return separator.join(tokens)
 
 
+ARABIC_DIFFICULTY_MAP = {
+    "Easy": "سهل",
+    "Medium": "متوسط",
+    "Hard": "صعب",
+}
+
+
 def _row_to_ai_recipe(
     row: sqlite3.Row,
     rag_meta: dict[str, Any] | None = None,
+    prefer_arabic: bool = False,
 ) -> dict[str, Any]:
+    keys = set(row.keys())
+    name = row["name"]
+    description = row["description"]
+    ingredients = json.loads(row["ingredients_json"])
+    steps = json.loads(row["steps_json"])
+
+    if prefer_arabic and {"name_ar", "description_ar", "ingredients_ar_json", "steps_ar_json"} <= keys:
+        name_ar = (row["name_ar"] or "").strip()
+        desc_ar = (row["description_ar"] or "").strip()
+        ings_ar = json.loads(row["ingredients_ar_json"] or "[]")
+        steps_ar = json.loads(row["steps_ar_json"] or "[]")
+        if name_ar and ings_ar and steps_ar:
+            name = name_ar
+            description = desc_ar or description
+            ingredients = ings_ar
+            steps = steps_ar
+
     recipe: dict[str, Any] = {
-        "name": row["name"],
-        "description": row["description"],
-        "ingredients": json.loads(row["ingredients_json"]),
-        "steps": json.loads(row["steps_json"]),
+        "name": name,
+        "description": description,
+        "ingredients": ingredients,
+        "steps": steps,
         "cookingTimeMinutes": int(row["cooking_time_minutes"]),
         "difficulty": row["difficulty"],
     }
@@ -73,6 +98,7 @@ def search_recipes(
     limit: int = 5,
     difficulty: str | None = None,
     max_minutes: int | None = None,
+    prefer_arabic: bool = False,
 ) -> list[dict[str, Any]]:
     """Full-text BM25 search over ``recipes_fts`` with safe AND -> OR fallback."""
     if limit <= 0:
@@ -97,6 +123,7 @@ def search_recipes(
                     "cuisine": row["cuisine"],
                     "source": row["source"],
                 },
+                prefer_arabic=prefer_arabic,
             )
             for row in rows
         ]
@@ -138,6 +165,7 @@ def suggest_from_ingredients(
     ingredients: list[str],
     limit: int = 3,
     cuisine: str | None = None,
+    prefer_arabic: bool = False,
 ) -> list[dict[str, Any]]:
     """Rank recipes by matched pantry ingredients and ingredient coverage."""
     if limit <= 0:
@@ -199,13 +227,14 @@ def suggest_from_ingredients(
                     "cuisine": row["cuisine"],
                     "source": row["source"],
                 },
+                prefer_arabic=prefer_arabic,
             )
         )
         seen_names.add(row["name"].lower())
 
     if len(results) < limit:
         or_query = " ".join(tok.replace("_", " ") for tok in tokens)
-        fallback = search_recipes(db_path, or_query, limit=limit * 2)
+        fallback = search_recipes(db_path, or_query, limit=limit * 2, prefer_arabic=prefer_arabic)
         for item in fallback:
             if item["name"].lower() in seen_names:
                 continue
@@ -217,7 +246,11 @@ def suggest_from_ingredients(
     return results[:limit]
 
 
-def get_trendy_recipes(db_path: Path, limit: int = 5) -> list[dict[str, Any]]:
+def get_trendy_recipes(
+    db_path: Path,
+    limit: int = 5,
+    prefer_arabic: bool = False,
+) -> list[dict[str, Any]]:
     """Return curated trendy recipes in Chefly's ``AiRecipe`` format."""
     if limit <= 0:
         return []
@@ -237,6 +270,7 @@ def get_trendy_recipes(db_path: Path, limit: int = 5) -> list[dict[str, Any]]:
             _row_to_ai_recipe(
                 row,
                 rag_meta={"cuisine": row["cuisine"], "source": row["source"], "is_trendy": True},
+                prefer_arabic=prefer_arabic,
             )
             for row in rows
         ]
@@ -244,7 +278,12 @@ def get_trendy_recipes(db_path: Path, limit: int = 5) -> list[dict[str, Any]]:
         conn.close()
 
 
-def format_rag_context(recipes: list[dict[str, Any]], max_chars: int = 1800) -> str:
+def format_rag_context(
+    recipes: list[dict[str, Any]],
+    max_chars: int = 1800,
+    full_recipe: bool = False,
+    prefer_arabic: bool = False,
+) -> str:
     """Format retrieved recipes as compact grounding context for the Chef LLM."""
     if not recipes or max_chars <= 0:
         return ""
@@ -252,14 +291,35 @@ def format_rag_context(recipes: list[dict[str, Any]], max_chars: int = 1800) -> 
     blocks: list[str] = []
     current_len = 0
     for idx, recipe in enumerate(recipes, start=1):
-        ing_preview = ", ".join(recipe.get("ingredients", [])[:8])
-        steps = recipe.get("steps", [])
-        steps_preview = " ".join(steps[:2])
-        block = (
-            f"{idx}. {recipe['name']} ({recipe['cookingTimeMinutes']} min, {recipe['difficulty']})\n"
-            f"   Ingredients: {ing_preview}\n"
-            f"   Method: {steps_preview}"
-        )
+        raw_ings = recipe.get("ingredients", [])
+        raw_steps = recipe.get("steps", [])
+        if prefer_arabic:
+            diff_ar = ARABIC_DIFFICULTY_MAP.get(str(recipe.get("difficulty", "Medium")), "متوسط")
+            ing_list = raw_ings if full_recipe else raw_ings[:8]
+            ing_preview = "، ".join(ing_list)
+            steps_preview = (
+                " ".join(f"{i}. {s}" for i, s in enumerate(raw_steps, start=1))
+                if full_recipe
+                else " ".join(raw_steps[:2])
+            )
+            block = (
+                f"{idx}. {recipe['name']} ({recipe['cookingTimeMinutes']} دقيقة، {diff_ar})\n"
+                f"   المكونات: {ing_preview}\n"
+                f"   الخطوات: {steps_preview}"
+            )
+        else:
+            ing_list = raw_ings if full_recipe else raw_ings[:8]
+            ing_preview = ", ".join(ing_list)
+            steps_preview = (
+                " ".join(f"{i}. {s}" for i, s in enumerate(raw_steps, start=1))
+                if full_recipe
+                else " ".join(raw_steps[:2])
+            )
+            block = (
+                f"{idx}. {recipe['name']} ({recipe['cookingTimeMinutes']} min, {recipe['difficulty']})\n"
+                f"   Ingredients: {ing_preview}\n"
+                f"   Method: {steps_preview}"
+            )
         added_len = len(block) + (2 if blocks else 0)
         if current_len + added_len > max_chars:
             if not blocks:
@@ -286,15 +346,18 @@ def build_arg_parser() -> argparse.ArgumentParser:
     ing_cmd.add_argument("items", help="Comma-separated ingredient list, e.g. 'Eggs, Tomatoes, Onion'")
     ing_cmd.add_argument("--limit", type=int, default=3)
     ing_cmd.add_argument("--cuisine", default=None)
+    ing_cmd.add_argument("--arabic", action="store_true")
 
     search_cmd = sub.add_parser("search", help="Full-text search recipes via FTS5.")
     search_cmd.add_argument("query", help="Search keywords, e.g. 'quick egyptian lentils'")
     search_cmd.add_argument("--limit", type=int, default=5)
     search_cmd.add_argument("--difficulty", default=None)
     search_cmd.add_argument("--max-minutes", type=int, default=None)
+    search_cmd.add_argument("--arabic", action="store_true")
 
     trendy_cmd = sub.add_parser("trendy", help="Fetch curated trendy recipes.")
     trendy_cmd.add_argument("--limit", type=int, default=5)
+    trendy_cmd.add_argument("--arabic", action="store_true")
 
     return parser
 
@@ -312,7 +375,7 @@ def main(argv: list[str] | None = None) -> int:
                 if part.strip()
             ]
             results = suggest_from_ingredients(
-                args.db, items, limit=args.limit, cuisine=args.cuisine
+                args.db, items, limit=args.limit, cuisine=args.cuisine, prefer_arabic=args.arabic
             )
         elif args.command == "search":
             results = search_recipes(
@@ -321,9 +384,10 @@ def main(argv: list[str] | None = None) -> int:
                 limit=args.limit,
                 difficulty=args.difficulty,
                 max_minutes=args.max_minutes,
+                prefer_arabic=args.arabic,
             )
         else:
-            results = get_trendy_recipes(args.db, limit=args.limit)
+            results = get_trendy_recipes(args.db, limit=args.limit, prefer_arabic=args.arabic)
     except Exception as exc:  # pragma: no cover
         print(f"Query error: {exc}", file=sys.stderr)
         return 1

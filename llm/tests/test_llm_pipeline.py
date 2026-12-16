@@ -29,6 +29,7 @@ from evaluate_model import (  # noqa: E402
 from gguf_eval_gate import build_gate_cases, evaluate_gate_outputs  # noqa: E402
 from prompts import CHAT_RAG_HEADER  # noqa: E402
 from train_lora import (  # noqa: E402
+    _preserve_base_tokenizer_assets,
     _resolve_precision_mode,
     _resolve_turn_tokens,
     _resolve_warmup_kwargs,
@@ -515,6 +516,71 @@ class LlmPipelineTests(unittest.TestCase):
         self.assertFalse(set(EN_TO_AR_RAG_TRANSLATIONS.keys()) & HELD_OUT_EVAL_GATE_RECIPES)
         for en_name in EN_TO_AR_RAG_TRANSLATIONS:
             self.assertIn(en_name, curated_names)
+
+    def test_build_dataset_uses_recipe_disjoint_validation_groups(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            out_dir = tmp_path / "raw"
+            stats = build_dataset(
+                output_dir=out_dir,
+                stats_output=tmp_path / "stats.json",
+                total_examples=600,
+                seed=42,
+                chat_template="gemma",
+            )
+            self.assertGreater(stats["validation"]["val_unseen_recipe_groups"], 0)
+            train_rows = [
+                json.loads(line)
+                for line in (out_dir / "train.jsonl").read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            val_rows = [
+                json.loads(line)
+                for line in (out_dir / "val.jsonl").read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            for bucket in (
+                ("generateRecipe", "", False, "en"),
+                ("generateRecipe", "", False, "ar"),
+                ("chat", "rag_recipe", False, "ar"),
+            ):
+                train_groups = {
+                    r["recipe_group"]
+                    for r in train_rows
+                    if (r["task"], r.get("chat_subtype", ""), r["is_off_topic"], r["language"]) == bucket
+                    and r.get("recipe_group")
+                }
+                val_groups = {
+                    r["recipe_group"]
+                    for r in val_rows
+                    if (r["task"], r.get("chat_subtype", ""), r["is_off_topic"], r["language"]) == bucket
+                    and r.get("recipe_group")
+                }
+                self.assertTrue(val_groups, msg=f"Expected val groups for {bucket}")
+                self.assertFalse(train_groups & val_groups, msg=f"Overlap in {bucket}: {train_groups & val_groups}")
+
+    def test_preserve_base_tokenizer_assets_copies_sentencepiece_model(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            base_dir = Path(tmp) / "base"
+            merged_dir = Path(tmp) / "merged"
+            base_dir.mkdir()
+            merged_dir.mkdir()
+            (base_dir / "tokenizer.model").write_bytes(b"sp-model-bytes")
+            (base_dir / "chat_template.jinja").write_text("{{ bos_token }}", encoding="utf-8")
+
+            copied = _preserve_base_tokenizer_assets(str(base_dir), merged_dir)
+            self.assertIn("tokenizer.model", copied)
+            self.assertIn("chat_template.jinja", copied)
+            self.assertEqual((merged_dir / "tokenizer.model").read_bytes(), b"sp-model-bytes")
+
+    def test_build_gate_cases_injects_arabic_rag_context(self) -> None:
+        cases = {c["id"]: c for c in build_gate_cases()}
+        fattah = cases["ar_fattah_with_rag"]["user_prompt"]
+        chicken = cases["ar_oven_chicken_with_rag"]["user_prompt"]
+        self.assertIn("المكونات:", fattah)
+        self.assertIn("خل", fattah)
+        self.assertIn("المكونات:", chicken)
+        self.assertIn("جزر", chicken)
 
 
 if __name__ == "__main__":

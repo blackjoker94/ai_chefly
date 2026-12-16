@@ -55,7 +55,24 @@ def _load_rag_recipe(curated_path: Path, recipe_name: str) -> dict[str, Any]:
     raise KeyError(f"Curated RAG recipe not found: {recipe_name}")
 
 
-def _format_rag_context_block(recipe: dict[str, Any]) -> str:
+_ARABIC_DIFFICULTY_MAP = {
+    "Easy": "سهل",
+    "Medium": "متوسط",
+    "Hard": "صعب",
+}
+
+
+def _format_rag_context_block(recipe: dict[str, Any], prefer_arabic: bool = False) -> str:
+    if prefer_arabic and recipe.get("name_ar") and recipe.get("ingredients_ar") and recipe.get("steps_ar"):
+        diff_ar = _ARABIC_DIFFICULTY_MAP.get(str(recipe.get("difficulty", "Medium")), "متوسط")
+        ings = "، ".join(recipe["ingredients_ar"])
+        steps = " ".join(f"{idx}. {s}" for idx, s in enumerate(recipe["steps_ar"], start=1))
+        return (
+            f"{CHAT_RAG_HEADER}\n"
+            f"1. {recipe['name_ar']} ({recipe['cookingTimeMinutes']} دقيقة، {diff_ar})\n"
+            f"   المكونات: {ings}\n"
+            f"   الخطوات: {steps}"
+        )
     ings = ", ".join(recipe["ingredients"])
     steps = " ".join(f"{idx}. {s}" for idx, s in enumerate(recipe["steps"], start=1))
     return (
@@ -68,9 +85,13 @@ def _format_rag_context_block(recipe: dict[str, Any]) -> str:
 
 def build_gate_cases(curated_path: Path = DEFAULT_CURATED_PATH) -> list[dict[str, Any]]:
     """Build the full mandatory production + JSON contract evaluation suite."""
-    fattah_rag = _format_rag_context_block(_load_rag_recipe(curated_path, "Egyptian Fattah"))
+    fattah_rag = _format_rag_context_block(
+        _load_rag_recipe(curated_path, "Egyptian Fattah"),
+        prefer_arabic=True,
+    )
     roast_chicken_rag = _format_rag_context_block(
-        _load_rag_recipe(curated_path, "Garlic Herb Roasted Chicken and Carrots")
+        _load_rag_recipe(curated_path, "Garlic Herb Roasted Chicken and Carrots"),
+        prefer_arabic=True,
     )
 
     chat_cases: list[dict[str, Any]] = [

@@ -1,9 +1,9 @@
 {
   "total_examples": 2400,
   "splits": {
-    "train": 2040,
-    "val": 180,
-    "test": 180
+    "train": 2029,
+    "val": 187,
+    "test": 184
   },
   "task_counts": {
     "chat": 1080,
@@ -36,12 +36,13 @@
     "schema_valid_pct": 100.0,
     "chat_recipes_structured_pct": 100.0,
     "max_est_assistant_tokens": {
-      "generateRecipe": 409,
-      "suggestFromIngredients": 765,
-      "chat": 343,
+      "trendyRecipes": 1179,
+      "chat": 416,
       "optimizeRecipe": 462,
-      "trendyRecipes": 1179
-    }
+      "suggestFromIngredients": 765,
+      "generateRecipe": 409
+    },
+    "val_unseen_recipe_groups": 29
   },
   "seed": 42
 }

@@ -397,14 +397,16 @@ def _generate_english_chat_examples(
         "I want to cook {name}. What ingredients and steps do I need?",
         "Show me the step-by-step recipe for {name}.",
     ]
-    recipe_pool: list[list[dict[str, str]]] = []
+    recipe_pool: list[tuple[str, list[dict[str, str]]]] = []
     for r in recipes:
         answer = format_english_chat_recipe(r)
         for tmpl in en_recipe_tmpls:
             q = tmpl.format(name=r["name"], minutes=r["cookingTimeMinutes"])
-            recipe_pool.append([{"role": "user", "content": q}, {"role": "assistant", "content": answer}])
+            recipe_pool.append(
+                (r["name"], [{"role": "user", "content": q}, {"role": "assistant", "content": answer}])
+            )
     rng.shuffle(recipe_pool)
-    for msgs in recipe_pool[:recipe_target]:
+    for recipe_group, msgs in recipe_pool[:recipe_target]:
         rows.append(
             {
                 "task": "chat",
@@ -412,12 +414,13 @@ def _generate_english_chat_examples(
                 "language": "en",
                 "is_off_topic": False,
                 "is_replay": False,
+                "recipe_group": recipe_group,
                 "messages": [{"role": "system", "content": PROMPTS_BY_TASK["chat"]}, *msgs],
             }
         )
 
     # 1B. English-RAG-to-English-answer chat recipes
-    rag_pool: list[list[dict[str, str]]] = []
+    rag_pool: list[tuple[str, list[dict[str, str]]]] = []
     rag_prompts = [
         "How do I cook {name}?",
         "Give me the recipe for {name} please.",
@@ -428,9 +431,11 @@ def _generate_english_chat_examples(
         answer = format_english_chat_recipe(r)
         for tmpl in rag_prompts:
             user_msg = f"{tmpl.format(name=r['name'])}\n\n{rag_block}"
-            rag_pool.append([{"role": "user", "content": user_msg}, {"role": "assistant", "content": answer}])
+            rag_pool.append(
+                (r["name"], [{"role": "user", "content": user_msg}, {"role": "assistant", "content": answer}])
+            )
     rng.shuffle(rag_pool)
-    for msgs in rag_pool[:rag_target]:
+    for recipe_group, msgs in rag_pool[:rag_target]:
         rows.append(
             {
                 "task": "chat",
@@ -438,6 +443,7 @@ def _generate_english_chat_examples(
                 "language": "en",
                 "is_off_topic": False,
                 "is_replay": False,
+                "recipe_group": recipe_group,
                 "messages": [{"role": "system", "content": PROMPTS_BY_TASK["chat"]}, *msgs],
             }
         )
@@ -576,6 +582,7 @@ def _generate_recipe_examples(
                     "task": "generateRecipe",
                     "language": "en",
                     "is_off_topic": False,
+                    "recipe_group": recipe["name"],
                     "messages": [
                         {"role": "system", "content": PROMPTS_BY_TASK["generateRecipe"]},
                         {"role": "user", "content": user_prompt},
@@ -605,6 +612,7 @@ def _generate_optimize_examples(
                     "task": "optimizeRecipe",
                     "language": "en",
                     "is_off_topic": False,
+                    "recipe_group": recipe["name"],
                     "messages": [
                         {"role": "system", "content": PROMPTS_BY_TASK["optimizeRecipe"]},
                         {"role": "user", "content": user_prompt},
@@ -1035,6 +1043,8 @@ def build_dataset(
             [],
         ).append(row)
 
+    pinned_train_groups = {"الفتة المصري باللحمة", "صينية فراخ مشوية في الفرن"}
+    val_unseen_groups: set[str] = set()
     splits: dict[str, list[dict[str, Any]]] = {"train": [], "val": [], "test": []}
     for _, bucket_rows in sorted(buckets.items()):
         rng.shuffle(bucket_rows)
@@ -1044,6 +1054,40 @@ def build_dataset(
         if val_count + test_count >= n:
             val_count = 0
             test_count = 0
+
+        if val_count > 0 and test_count > 0 and all(row.get("recipe_group") for row in bucket_rows):
+            grouped: dict[str, list[dict[str, Any]]] = {}
+            for row in bucket_rows:
+                grouped.setdefault(str(row["recipe_group"]), []).append(row)
+            if len(grouped) >= 8:
+                eligible_keys = [g for g in grouped if g not in pinned_train_groups]
+                rng.shuffle(eligible_keys)
+                if len(eligible_keys) >= 3:
+                    val_rows: list[dict[str, Any]] = []
+                    test_rows: list[dict[str, Any]] = []
+                    train_rows: list[dict[str, Any]] = []
+                    for g in pinned_train_groups:
+                        if g in grouped:
+                            train_rows.extend(grouped[g])
+
+                    idx = 0
+                    while idx < len(eligible_keys) - 2 and len(val_rows) < val_count:
+                        g_key = eligible_keys[idx]
+                        val_rows.extend(grouped[g_key])
+                        val_unseen_groups.add(g_key)
+                        idx += 1
+                    while idx < len(eligible_keys) - 1 and len(test_rows) < test_count:
+                        g_key = eligible_keys[idx]
+                        test_rows.extend(grouped[g_key])
+                        idx += 1
+                    while idx < len(eligible_keys):
+                        train_rows.extend(grouped[eligible_keys[idx]])
+                        idx += 1
+
+                    splits["val"].extend(val_rows)
+                    splits["test"].extend(test_rows)
+                    splits["train"].extend(train_rows)
+                    continue
 
         splits["val"].extend(bucket_rows[:val_count])
         splits["test"].extend(bucket_rows[val_count : val_count + test_count])
@@ -1055,6 +1099,7 @@ def build_dataset(
             row["id"] = f"{split_name}_{row['task']}_{idx:04d}"
 
     validation = validate_splits(splits)
+    validation["val_unseen_recipe_groups"] = len(val_unseen_groups)
 
     output_dir.mkdir(parents=True, exist_ok=True)
     for split_name, rows in splits.items():

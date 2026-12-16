@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import inspect
 import json
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
@@ -148,6 +149,56 @@ def _resolve_turn_tokens(tokenizer: Any, required_eos: str = "auto") -> tuple[li
     if not header_ids:
         raise ValueError(f"Could not resolve assistant turn header tokens for {template_name!r}.")
     return list(header_ids), int(eos_id), template_name
+
+
+_TOKENIZER_ASSET_FILES = (
+    "tokenizer.model",
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "special_tokens_map.json",
+    "added_tokens.json",
+    "chat_template.jinja",
+)
+
+
+def _preserve_base_tokenizer_assets(base_model: str, target_dir: Path) -> list[str]:
+    """Preserve SentencePiece ``tokenizer.model`` & companion files omitted by transformers v5 save_pretrained."""
+    if (target_dir / "tokenizer.model").is_file():
+        return []
+
+    target_dir.mkdir(parents=True, exist_ok=True)
+    copied: list[str] = []
+    local_base = Path(base_model)
+    if local_base.is_dir():
+        if not (local_base / "tokenizer.model").is_file():
+            return []
+        for fname in _TOKENIZER_ASSET_FILES:
+            src = local_base / fname
+            if src.is_file():
+                shutil.copy2(src, target_dir / fname)
+                copied.append(fname)
+        return copied
+
+    try:
+        from huggingface_hub import hf_hub_download
+    except Exception:
+        return []
+
+    try:
+        sp_path = hf_hub_download(repo_id=base_model, filename="tokenizer.model")
+    except Exception:
+        return []
+
+    shutil.copy2(sp_path, target_dir / "tokenizer.model")
+    copied.append("tokenizer.model")
+    for fname in _TOKENIZER_ASSET_FILES[1:]:
+        try:
+            src = hf_hub_download(repo_id=base_model, filename=fname)
+            shutil.copy2(src, target_dir / fname)
+            copied.append(fname)
+        except Exception:
+            continue
+    return copied
 
 
 def _tokenize_and_mask_rows(
@@ -335,6 +386,9 @@ def train_and_merge(
 
     ckpt_dir = output_dir / "checkpoints"
     ckpt_dir.mkdir(parents=True, exist_ok=True)
+    for stale in ckpt_dir.glob("checkpoint-*"):
+        if stale.is_dir():
+            shutil.rmtree(stale, ignore_errors=True)
     training_args = TrainingArguments(
         output_dir=str(ckpt_dir),
         num_train_epochs=float(train_cfg["num_train_epochs"]),
@@ -406,6 +460,9 @@ def train_and_merge(
         merged_dir.mkdir(parents=True, exist_ok=True)
         merged.save_pretrained(str(merged_dir), safe_serialization=True)
         tokenizer.save_pretrained(str(merged_dir))
+        preserved = _preserve_base_tokenizer_assets(base_model, merged_dir)
+        if preserved:
+            print(f"Preserved base tokenizer assets -> {preserved}", flush=True)
         print(f"Saved merged {merge_dtype_name} model -> {merged_dir}", flush=True)
 
     summary = {

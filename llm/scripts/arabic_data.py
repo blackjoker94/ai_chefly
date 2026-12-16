@@ -1568,6 +1568,19 @@ def format_english_rag_block(en_recipe: dict[str, Any]) -> str:
     )
 
 
+def format_arabic_rag_block(recipe: dict[str, Any]) -> str:
+    """Format an Arabic RAG reference recipe matching Chefly's bilingual SQLite RAG output."""
+    diff_ar = ARABIC_DIFFICULTY_MAP.get(str(recipe.get("difficulty", "Medium")), "متوسط")
+    ing_str = "، ".join(recipe["ingredients_ar"])
+    steps_str = " ".join(f"{idx}. {s}" for idx, s in enumerate(recipe["steps_ar"], start=1))
+    return (
+        f"{CHAT_RAG_HEADER}\n"
+        f"1. {recipe['name_ar']} ({recipe['cookingTimeMinutes']} دقيقة، {diff_ar})\n"
+        f"   المكونات: {ing_str}\n"
+        f"   الخطوات: {steps_str}"
+    )
+
+
 def transform_arabic_recipe_for_goal(recipe: dict[str, Any], canonical_goal: str) -> dict[str, Any]:
     """Rewrite an Arabic ``AiRecipe`` dict toward a culinary optimization goal."""
     name = recipe["name"]
@@ -1750,8 +1763,10 @@ def generate_arabic_examples(
         "علمني طريقة تحضير {name} خطوة بخطوة.",
         "نفسنا في {name} النهاردة، أعمله إزاي؟",
         "اكتب لي وصفة {name} بالتفصيل.",
+        "ممكن طريقة عمل {name} بالتفصيل؟",
+        "عايز أطبخ {name}، إيه المكونات والخطوات؟",
     ]
-    ar_recipe_buckets: list[list[list[dict[str, str]]]] = []
+    ar_recipe_buckets: list[list[tuple[str, list[dict[str, str]]]]] = []
     shuffled_recipes = list(ARABIC_RECIPES)
     rng.shuffle(shuffled_recipes)
     for r in shuffled_recipes:
@@ -1760,16 +1775,19 @@ def generate_arabic_examples(
         rng.shuffle(tmpls)
         ar_recipe_buckets.append(
             [
-                [{"role": "user", "content": tmpl.format(name=r["name"])}, {"role": "assistant", "content": answer}]
+                (
+                    r["name"],
+                    [{"role": "user", "content": tmpl.format(name=r["name"])}, {"role": "assistant", "content": answer}],
+                )
                 for tmpl in tmpls
             ]
         )
-    ar_recipe_chat_pool: list[list[dict[str, str]]] = []
+    ar_recipe_chat_pool: list[tuple[str, list[dict[str, str]]]] = []
     for round_idx in range(len(ar_chat_recipe_tmpls)):
         for bucket in ar_recipe_buckets:
             if round_idx < len(bucket):
                 ar_recipe_chat_pool.append(bucket[round_idx])
-    for msgs in ar_recipe_chat_pool[: ar_counts["chat_recipe"]]:
+    for recipe_group, msgs in ar_recipe_chat_pool[: ar_counts["chat_recipe"]]:
         rows.append(
             {
                 "task": "chat",
@@ -1777,43 +1795,107 @@ def generate_arabic_examples(
                 "language": "ar",
                 "is_off_topic": False,
                 "is_replay": False,
+                "recipe_group": recipe_group,
                 "messages": [{"role": "system", "content": PROMPTS_BY_TASK["chat"]}, *msgs],
             }
         )
 
-    # ── 1B. Arabic Chat: English-RAG-to-Arabic-Answer Grounded Recipes ──
-    ar_rag_buckets: list[list[list[dict[str, str]]]] = []
+    # ── 1B. Arabic Chat: Bilingual RAG-to-Arabic Grounded Recipes (80% AR-RAG, 20% EN-RAG fallback) ──
     rag_wrappers = [
         "{q}",
         "من فضلك {q}",
         "يا شيفلي {q}",
         "ممكن {q}",
     ]
-    rag_items = list(EN_TO_AR_RAG_TRANSLATIONS.items())
-    rng.shuffle(rag_items)
-    for en_name, mapping in rag_items:
-        if en_name in HELD_OUT_EVAL_GATE_RECIPES:
-            continue
-        en_recipe = en_recipes_by_name.get(en_name)
-        if not en_recipe:
-            continue
-        rag_block = format_english_rag_block(en_recipe)
-        ar_answer = format_arabic_chat_recipe(mapping["ar_recipe"])
-        per_recipe_msgs = [
-            [{"role": "user", "content": f"{wrap.format(q=base_q)}\n\n{rag_block}"}, {"role": "assistant", "content": ar_answer}]
-            for base_q in mapping["user_prompts"]
+    ar_rag_prompt_tmpls = [
+        "عايز أعمل {name_ar} في البيت",
+        "إزاي أحضر {name_ar} بالمقادير والخطوات؟",
+    ]
+    bilingual_items = [
+        (en_name, rec)
+        for en_name, rec in en_recipes_by_name.items()
+        if en_name not in HELD_OUT_EVAL_GATE_RECIPES
+        and rec.get("name_ar")
+        and rec.get("ingredients_ar")
+        and rec.get("steps_ar")
+    ]
+    rng.shuffle(bilingual_items)
+
+    ar_rag_buckets: list[list[tuple[str, list[dict[str, str]]]]] = []
+    en_rag_buckets: list[list[tuple[str, list[dict[str, str]]]]] = []
+    for en_name, rec in bilingual_items:
+        ar_recipe_dict = {
+            "name": rec["name_ar"],
+            "ingredients": rec["ingredients_ar"],
+            "steps": rec["steps_ar"],
+            "cookingTimeMinutes": rec["cookingTimeMinutes"],
+            "difficulty": rec["difficulty"],
+        }
+        ar_answer = format_arabic_chat_recipe(ar_recipe_dict)
+        ar_rag_block = format_arabic_rag_block(rec)
+        en_rag_block = format_english_rag_block(rec)
+
+        mapped_prompts = EN_TO_AR_RAG_TRANSLATIONS.get(en_name, {}).get("user_prompts")
+        base_queries = list(mapped_prompts) if mapped_prompts else [
+            t.format(name_ar=rec["name_ar"]) for t in ar_rag_prompt_tmpls
+        ]
+
+        per_ar_rag = [
+            (
+                en_name,
+                [
+                    {"role": "user", "content": f"{wrap.format(q=base_q)}\n\n{ar_rag_block}"},
+                    {"role": "assistant", "content": ar_answer},
+                ],
+            )
+            for base_q in base_queries
             for wrap in rag_wrappers
         ]
-        rng.shuffle(per_recipe_msgs)
-        ar_rag_buckets.append(per_recipe_msgs)
+        per_en_rag = [
+            (
+                en_name,
+                [
+                    {"role": "user", "content": f"{wrap.format(q=base_q)}\n\n{en_rag_block}"},
+                    {"role": "assistant", "content": ar_answer},
+                ],
+            )
+            for base_q in base_queries
+            for wrap in rag_wrappers
+        ]
+        rng.shuffle(per_ar_rag)
+        rng.shuffle(per_en_rag)
+        ar_rag_buckets.append(per_ar_rag)
+        en_rag_buckets.append(per_en_rag)
 
-    ar_rag_pool: list[list[dict[str, str]]] = []
-    max_rag_rounds = max((len(b) for b in ar_rag_buckets), default=0)
-    for round_idx in range(max_rag_rounds):
+    ar_rag_flat: list[tuple[str, list[dict[str, str]]]] = []
+    max_ar_rounds = max((len(b) for b in ar_rag_buckets), default=0)
+    for round_idx in range(max_ar_rounds):
         for bucket in ar_rag_buckets:
             if round_idx < len(bucket):
-                ar_rag_pool.append(bucket[round_idx])
-    for msgs in ar_rag_pool[: ar_counts["chat_rag"]]:
+                ar_rag_flat.append(bucket[round_idx])
+
+    en_rag_flat: list[tuple[str, list[dict[str, str]]]] = []
+    max_en_rounds = max((len(b) for b in en_rag_buckets), default=0)
+    for round_idx in range(max_en_rounds):
+        for bucket in en_rag_buckets:
+            if round_idx < len(bucket):
+                en_rag_flat.append(bucket[round_idx])
+
+    # Interleave 4:1 (80% AR-RAG -> AR, 20% EN-RAG -> AR fallback)
+    combined_rag_pool: list[tuple[str, list[dict[str, str]]]] = []
+    ar_idx = 0
+    en_idx = 0
+    target_rag = ar_counts["chat_rag"]
+    while len(combined_rag_pool) < target_rag and (ar_idx < len(ar_rag_flat) or en_idx < len(en_rag_flat)):
+        for _ in range(4):
+            if ar_idx < len(ar_rag_flat) and len(combined_rag_pool) < target_rag:
+                combined_rag_pool.append(ar_rag_flat[ar_idx])
+                ar_idx += 1
+        if en_idx < len(en_rag_flat) and len(combined_rag_pool) < target_rag:
+            combined_rag_pool.append(en_rag_flat[en_idx])
+            en_idx += 1
+
+    for recipe_group, msgs in combined_rag_pool[:target_rag]:
         rows.append(
             {
                 "task": "chat",
@@ -1821,6 +1903,7 @@ def generate_arabic_examples(
                 "language": "ar",
                 "is_off_topic": False,
                 "is_replay": False,
+                "recipe_group": recipe_group,
                 "messages": [{"role": "system", "content": PROMPTS_BY_TASK["chat"]}, *msgs],
             }
         )
@@ -1906,6 +1989,7 @@ def generate_arabic_examples(
                     "task": "generateRecipe",
                     "language": "ar",
                     "is_off_topic": False,
+                    "recipe_group": r["name"],
                     "messages": [
                         {"role": "system", "content": PROMPTS_BY_TASK["generateRecipe"]},
                         {"role": "user", "content": up},
@@ -1928,6 +2012,7 @@ def generate_arabic_examples(
                     "task": "optimizeRecipe",
                     "language": "ar",
                     "is_off_topic": False,
+                    "recipe_group": r["name"],
                     "messages": [
                         {"role": "system", "content": PROMPTS_BY_TASK["optimizeRecipe"]},
                         {"role": "user", "content": up},
