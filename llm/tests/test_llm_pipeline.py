@@ -17,16 +17,23 @@ for p in (SCRIPTS_DIR, EVAL_DIR):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
+from arabic_data import EN_TO_AR_RAG_TRANSLATIONS, HELD_OUT_EVAL_GATE_RECIPES  # noqa: E402
 from build_dataset import build_dataset, transform_recipe_for_goal  # noqa: E402
 from create_manifest import build_manifest  # noqa: E402
 from evaluate_model import (  # noqa: E402
+    check_clean_termination,
     generate_benchmark_report,
     score_prediction,
     validate_ai_recipe,
 )
 from gguf_eval_gate import build_gate_cases, evaluate_gate_outputs  # noqa: E402
 from prompts import CHAT_RAG_HEADER  # noqa: E402
-from train_lora import _resolve_warmup_kwargs, mask_non_assistant_labels  # noqa: E402
+from train_lora import (  # noqa: E402
+    _resolve_precision_mode,
+    _resolve_turn_tokens,
+    _resolve_warmup_kwargs,
+    mask_non_assistant_labels,
+)
 
 
 class LlmPipelineTests(unittest.TestCase):
@@ -401,6 +408,113 @@ class LlmPipelineTests(unittest.TestCase):
 
         self.assertEqual(_resolve_warmup_kwargs(_FakeV4TrainingArgs, 0.08), {"warmup_ratio": 0.08})
         self.assertEqual(_resolve_warmup_kwargs(_FakeV5TrainingArgs, 0.08), {"warmup_steps": 0.08})
+
+    def test_mask_non_assistant_labels_supports_gemma3_turn_tokens(self) -> None:
+        # <bos>=2, <start_of_turn>=105, user=2364, model=4316, \n=107, <end_of_turn>=106
+        header = [105, 4316, 107]
+        end_of_turn = 106
+        input_ids = [
+            2, 105, 2364, 107, 10, 11, 106, 107,
+            105, 4316, 107, 20, 21, 106, 107,
+            105, 2364, 107, 30, 106, 107,
+            105, 4316, 107, 40, 41, 42, 106,
+        ]
+        labels = mask_non_assistant_labels(input_ids, header, end_of_turn)
+        expected = [
+            -100, -100, -100, -100, -100, -100, -100, -100,
+            -100, -100, -100, 20, 21, 106, -100,
+            -100, -100, -100, -100, -100, -100,
+            -100, -100, -100, 40, 41, 42, 106,
+        ]
+        self.assertEqual(labels, expected)
+
+    def test_resolve_precision_mode_protects_gemma3_from_t4_fp16(self) -> None:
+        self.assertEqual(
+            _resolve_precision_mode("unsloth/gemma-3-1b-it", bf16_supported=False, allow_fp16=True),
+            ("float32", False, False),
+        )
+        self.assertEqual(
+            _resolve_precision_mode("unsloth/gemma-3-1b-it", bf16_supported=True, allow_fp16=False),
+            ("bfloat16", True, False),
+        )
+        self.assertEqual(
+            _resolve_precision_mode("Qwen/Qwen2.5-1.5B-Instruct", bf16_supported=False, allow_fp16=True),
+            ("float16", False, True),
+        )
+
+    def test_resolve_turn_tokens_detects_gemma3_and_chatml(self) -> None:
+        class _MockTokenizer:
+            def __init__(self, vocab: dict[str, int], template: str) -> None:
+                self._vocab = vocab
+                self.chat_template = template
+                self.unk_token_id = 0
+
+            def convert_tokens_to_ids(self, tok: str) -> int:
+                return self._vocab.get(tok, self.unk_token_id)
+
+            def apply_chat_template(
+                self, msgs: list[dict[str, str]], tokenize: bool = False, add_generation_prompt: bool = False
+            ) -> str:
+                if "<start_of_turn>" in self.chat_template:
+                    base = "<bos><start_of_turn>user\nhi<end_of_turn>\n"
+                    return base + ("<start_of_turn>model\n" if add_generation_prompt else "")
+                base = "<|im_start|>user\nhi<|im_end|>\n"
+                return base + ("<|im_start|>assistant\n" if add_generation_prompt else "")
+
+            def __call__(self, text: str, add_special_tokens: bool = False) -> dict[str, list[int]]:
+                return {"input_ids": self.encode(text, add_special_tokens=add_special_tokens)}
+
+            def encode(self, text: str, add_special_tokens: bool = False) -> list[int]:
+                if text.endswith("<start_of_turn>model\n"):
+                    return ([2, 105, 2364, 107, 99, 106, 107] if "<bos>" in text else []) + [105, 4316, 107]
+                if text.startswith("<bos>"):
+                    return [2, 105, 2364, 107, 99, 106, 107]
+                if text.endswith("<|im_start|>assistant\n"):
+                    return ([151644, 872, 198, 99, 151645, 198] if "<|im_end|>" in text else []) + [151644, 77091, 198]
+                return [151644, 872, 198, 99, 151645, 198]
+
+        gemma_tok = _MockTokenizer(
+            {"<start_of_turn>": 105, "<end_of_turn>": 106},
+            "{{ bos_token }}<start_of_turn>user\n",
+        )
+        self.assertEqual(_resolve_turn_tokens(gemma_tok, "auto"), ([105, 4316, 107], 106, "gemma"))
+
+        chatml_tok = _MockTokenizer(
+            {"<|im_start|>": 151644, "<|im_end|>": 151645},
+            "<|im_start|>user\n",
+        )
+        self.assertEqual(_resolve_turn_tokens(chatml_tok, "auto"), ([151644, 77091, 198], 151645, "chatml"))
+
+    def test_check_clean_termination_rejects_leaked_gemma_tokens(self) -> None:
+        issues = check_clean_termination("Here is your recipe.<end_of_turn>", finish_reason="stop")
+        self.assertIn("leaked_gemma_token", issues)
+        issues_start = check_clean_termination("<start_of_turn>model\nHello", finish_reason="stop")
+        self.assertIn("leaked_gemma_token", issues_start)
+
+    def test_build_dataset_gemma_calibration_format(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            out_dir = tmp_path / "raw"
+            stats = build_dataset(
+                output_dir=out_dir,
+                stats_output=tmp_path / "stats.json",
+                total_examples=300,
+                seed=42,
+                chat_template="gemma",
+            )
+            self.assertEqual(stats["chat_template"], "gemma")
+            calib_text = (out_dir / "imatrix_calibration.txt").read_text(encoding="utf-8")
+            self.assertIn("<start_of_turn>user", calib_text)
+            self.assertIn("<start_of_turn>model", calib_text)
+            self.assertIn("<end_of_turn>", calib_text)
+            self.assertNotIn("<|im_start|>", calib_text)
+
+    def test_en_to_ar_rag_translations_align_with_curated_and_exclude_held_out(self) -> None:
+        curated_path = LLM_DIR.parent / "rag" / "data" / "curated_recipes.json"
+        curated_names = {r["name"] for r in json.loads(curated_path.read_text(encoding="utf-8"))}
+        self.assertFalse(set(EN_TO_AR_RAG_TRANSLATIONS.keys()) & HELD_OUT_EVAL_GATE_RECIPES)
+        for en_name in EN_TO_AR_RAG_TRANSLATIONS:
+            self.assertIn(en_name, curated_names)
 
 
 if __name__ == "__main__":

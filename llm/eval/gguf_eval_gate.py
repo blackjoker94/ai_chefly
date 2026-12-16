@@ -467,6 +467,7 @@ def run_gguf_gate(
     baseline_report_path: Path | None = None,
     n_gpu_layers: int = -1,
     min_json_pass_pct: float = 95.0,
+    chat_format: str | None = None,
 ) -> dict[str, Any]:
     """Run live llama.cpp inference on a final ``.gguf`` file and evaluate the gate."""
     import llama_cpp
@@ -489,13 +490,15 @@ def run_gguf_gate(
         )
         effective_gpu_layers = 0
 
-    llm = llama_cpp.Llama(
-        model_path=str(model_path),
-        n_ctx=CONTEXT_LENGTH,
-        n_gpu_layers=effective_gpu_layers,
-        chat_format="chatml",
-        verbose=False,
-    )
+    llama_kwargs: dict[str, Any] = {
+        "model_path": str(model_path),
+        "n_ctx": CONTEXT_LENGTH,
+        "n_gpu_layers": effective_gpu_layers,
+        "verbose": False,
+    }
+    if chat_format is not None:
+        llama_kwargs["chat_format"] = chat_format
+    llm = llama_cpp.Llama(**llama_kwargs)
 
     cases = build_gate_cases(curated_path)
     outputs_by_id: dict[str, dict[str, Any]] = {}
@@ -542,7 +545,7 @@ def format_gate_markdown(report: dict[str, Any]) -> str:
         f"- **Model:** `{report.get('model_path', 'N/A')}`",
         f"- **Chat & Off-Topic Cases:** `{s['chat_passed']}/{s['chat_total']}`",
         f"- **JSON Contract Pass Rate:** `{s['json_pass_pct']}%` (`{s['json_passed']}/{s['json_total']}`, strict raw: `{s['json_strict_raw_pct']}%`)",
-        f"- **Clean `<|im_end|>` Stop Rate:** `{s['clean_stop_pct']}%`",
+        f"- **Clean EOS Stop Rate:** `{s['clean_stop_pct']}%`",
         f"- **Arabic Fluency Avg:** `{s['arabic_fluency_avg']}` (baseline: `{s['baseline_arabic_fluency_avg']}`)",
     ]
     if report["gate_failures"]:
@@ -579,6 +582,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--out-md", type=Path, required=True)
     parser.add_argument("--n-gpu-layers", type=int, default=-1)
     parser.add_argument("--min-json-pass-pct", type=float, default=95.0)
+    parser.add_argument("--chat-format", default=None, help="Optional llama.cpp chat_format override (defaults to GGUF embedded template).")
     parser.add_argument("--no-strict-exit", action="store_true", help="Exit 0 even if gate fails (useful for recording untuned baseline).")
     return parser
 
@@ -591,6 +595,7 @@ def main(argv: list[str] | None = None) -> int:
         baseline_report_path=args.baseline_report,
         n_gpu_layers=args.n_gpu_layers,
         min_json_pass_pct=args.min_json_pass_pct,
+        chat_format=args.chat_format,
     )
     args.out_json.parent.mkdir(parents=True, exist_ok=True)
     args.out_json.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

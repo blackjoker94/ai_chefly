@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Convert merged FP16 Hugging Face weights to FP16 GGUF, compute a bilingual
+# Convert merged BF16/FP16 Hugging Face weights to GGUF, compute a bilingual
 # EN+AR importance matrix (`llama-imatrix`), and quantize to Q4_K_M (and
 # optionally Q5_K_M) with size-budget verification.
 
@@ -8,8 +8,9 @@ set -euo pipefail
 MERGED_DIR=""
 CALIB_FILE=""
 OUT_DIR=""
-NAME_PREFIX="chefly-qwen2.5-1.5b"
+NAME_PREFIX="chefly-gemma3-1b"
 QUANT="Q4_K_M"
+OUTTYPE="bf16"
 ALSO_Q5=0
 LLAMA_CPP_DIR="/content/llama.cpp"
 CHUNKS=80
@@ -20,11 +21,12 @@ usage() {
 Usage: $0 --merged-dir <path> --calib-file <path> --out-dir <path> [options]
 
 Options:
-  --merged-dir <path>   Merged FP16 Hugging Face model directory
+  --merged-dir <path>   Merged Hugging Face model directory
   --calib-file <path>   Bilingual EN+AR calibration text file (imatrix_calibration.txt)
   --out-dir <path>      Output directory for quantized GGUF & imatrix.dat
-  --name-prefix <str>   Output filename prefix (default: chefly-qwen2.5-1.5b)
+  --name-prefix <str>   Output filename prefix (default: chefly-gemma3-1b)
   --quant <type>        Primary quantization type (default: Q4_K_M)
+  --outtype <type>      Intermediate GGUF type: bf16, f16, f32 (default: bf16)
   --also-q5             Also emit Q5_K_M GGUF for quality comparison
   --llama-cpp-dir <dir> Path to llama.cpp checkout (default: /content/llama.cpp)
   --chunks <n>          Number of imatrix calibration chunks (default: 80)
@@ -39,6 +41,7 @@ while [[ $# -gt 0 ]]; do
     --out-dir) OUT_DIR="$2"; shift 2 ;;
     --name-prefix) NAME_PREFIX="$2"; shift 2 ;;
     --quant) QUANT="$2"; shift 2 ;;
+    --outtype) OUTTYPE="$2"; shift 2 ;;
     --also-q5) ALSO_Q5=1; shift ;;
     --llama-cpp-dir) LLAMA_CPP_DIR="$2"; shift 2 ;;
     --chunks) CHUNKS="$2"; shift 2 ;;
@@ -88,12 +91,12 @@ fi
 
 pip install -q gguf sentencepiece protobuf
 
-# 2. Convert merged FP16 Hugging Face model -> FP16 GGUF
-F16_GGUF="$OUT_DIR/${NAME_PREFIX}-f16.gguf"
+# 2. Convert merged Hugging Face model -> intermediate BF16/FP16 GGUF
+BASE_GGUF="$OUT_DIR/${NAME_PREFIX}-${OUTTYPE}.gguf"
 python3 "$LLAMA_CPP_DIR/convert_hf_to_gguf.py" \
   "$MERGED_DIR" \
-  --outfile "$F16_GGUF" \
-  --outtype f16
+  --outfile "$BASE_GGUF" \
+  --outtype "$OUTTYPE"
 
 # 3. Compute bilingual EN+AR importance matrix so quantization preserves Arabic weights
 IMATRIX_PATH="$OUT_DIR/${NAME_PREFIX}.imatrix"
@@ -103,7 +106,7 @@ if command -v nvidia-smi >/dev/null 2>&1 && nvidia-smi >/dev/null 2>&1; then
 fi
 
 "$BIN_DIR/llama-imatrix" \
-  -m "$F16_GGUF" \
+  -m "$BASE_GGUF" \
   -f "$CALIB_FILE" \
   -o "$IMATRIX_PATH" \
   -c "$CTX" \
@@ -115,7 +118,7 @@ QUANT_LOWER="$(echo "$QUANT" | tr '[:upper:]' '[:lower:]')"
 OUT_PRIMARY="$OUT_DIR/${NAME_PREFIX}-${QUANT_LOWER}.gguf"
 "$BIN_DIR/llama-quantize" \
   --imatrix "$IMATRIX_PATH" \
-  "$F16_GGUF" \
+  "$BASE_GGUF" \
   "$OUT_PRIMARY" \
   "$QUANT"
 
@@ -123,13 +126,13 @@ if [[ "$ALSO_Q5" -eq 1 && "$QUANT" != "Q5_K_M" ]]; then
   OUT_Q5="$OUT_DIR/${NAME_PREFIX}-q5_k_m.gguf"
   "$BIN_DIR/llama-quantize" \
     --imatrix "$IMATRIX_PATH" \
-    "$F16_GGUF" \
+    "$BASE_GGUF" \
     "$OUT_Q5" \
     "Q5_K_M"
 fi
 
-# 5. Remove large FP16 intermediate GGUF once quantized files exist
-rm -f "$F16_GGUF"
+# 5. Remove large intermediate GGUF once quantized files exist
+rm -f "$BASE_GGUF"
 
 echo "=== Quantized GGUF Outputs ==="
 for f in "$OUT_DIR"/*.gguf; do

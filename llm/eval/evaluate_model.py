@@ -116,13 +116,15 @@ def has_repetition_loop(text: str) -> bool:
 
 
 def check_clean_termination(text: str, finish_reason: str | None = None) -> list[str]:
-    """Verify output terminated cleanly without leaked ChatML tokens or truncation."""
+    """Verify output terminated cleanly without leaked turn tokens or truncation."""
     issues: list[str] = []
     if not text.strip():
         issues.append("empty_output")
         return issues
     if "<|im_start|>" in text or "<|im_end|>" in text:
         issues.append("leaked_chatml_token")
+    if "<start_of_turn>" in text or "<end_of_turn>" in text:
+        issues.append("leaked_gemma_token")
     if finish_reason is not None and finish_reason not in {"stop", "eos", "end_turn"}:
         issues.append(f"non_eos_stop:{finish_reason}")
     if has_repetition_loop(text):
@@ -517,7 +519,7 @@ def generate_benchmark_report(
         ("Exact List Count (3 / 5)", "exact_count_accuracy_pct", "%"),
         ("Off-Topic Refusal Accuracy", "off_topic_refusal_pct", "%"),
         ("Culinary Chat Pass Rate", "culinary_chat_pass_pct", "%"),
-        ("Clean `<|im_end|>` Stop Rate", "clean_stop_pct", "%"),
+        ("Clean EOS Stop Rate", "clean_stop_pct", "%"),
         ("Arabic Fluency Score", "arabic_fluency_avg", ""),
         ("Average Latency", "avg_latency_ms", " ms"),
     ]
@@ -593,19 +595,32 @@ def _run_inference(
     model_ref: str,
     test_rows: list[dict[str, Any]],
     max_new_tokens: int | None = None,
+    chat_format: str | None = None,
 ) -> list[dict[str, Any]]:
     """Run live inference using ``hf`` or ``gguf`` (llama.cpp) matching exact Chefly runtime params."""
     predictions: list[dict[str, Any]] = []
 
     if backend == "hf":
         import torch
+        import transformers
         from transformers import AutoModelForCausalLM, AutoTokenizer
+
+        bf16_ok = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
+        lower_ref = model_ref.lower()
+        if "gemma-3" in lower_ref or "gemma3" in lower_ref:
+            hf_dtype = torch.bfloat16 if bf16_ok else torch.float32
+        else:
+            hf_dtype = torch.bfloat16 if bf16_ok else torch.float16
+        try:
+            dtype_kwarg = "dtype" if int(transformers.__version__.split(".", 1)[0]) >= 5 else "torch_dtype"
+        except ValueError:
+            dtype_kwarg = "torch_dtype"
 
         tokenizer = AutoTokenizer.from_pretrained(model_ref)
         model = AutoModelForCausalLM.from_pretrained(
             model_ref,
             device_map="auto",
-            torch_dtype=torch.float16,
+            **{dtype_kwarg: hf_dtype},
         )
         model.eval()
 
@@ -666,13 +681,15 @@ def _run_inference(
             )
             effective_gpu_layers = 0
 
-        llm = llama_cpp.Llama(
-            model_path=model_ref,
-            n_ctx=CONTEXT_LENGTH,
-            n_gpu_layers=effective_gpu_layers,
-            chat_format="chatml",
-            verbose=False,
-        )
+        llama_kwargs: dict[str, Any] = {
+            "model_path": model_ref,
+            "n_ctx": CONTEXT_LENGTH,
+            "n_gpu_layers": effective_gpu_layers,
+            "verbose": False,
+        }
+        if chat_format is not None:
+            llama_kwargs["chat_format"] = chat_format
+        llm = llama_cpp.Llama(**llama_kwargs)
         total = len(test_rows)
         for idx, row in enumerate(test_rows, start=1):
             task_params = TASK_GENERATION_PARAMS[row["task"]]
@@ -731,6 +748,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     inf_cmd.add_argument("--out-metrics", type=Path, required=True)
     inf_cmd.add_argument("--max-samples", type=int, default=None)
     inf_cmd.add_argument("--max-new-tokens", type=int, default=None)
+    inf_cmd.add_argument("--chat-format", default=None, help="Optional llama.cpp chat_format override (defaults to GGUF embedded template).")
 
     return parser
 
@@ -765,6 +783,7 @@ def main(argv: list[str] | None = None) -> int:
         model_ref=args.model,
         test_rows=test_rows,
         max_new_tokens=args.max_new_tokens,
+        chat_format=args.chat_format,
     )
     args.out_predictions.parent.mkdir(parents=True, exist_ok=True)
     args.out_predictions.write_text(

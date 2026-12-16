@@ -890,11 +890,39 @@ def validate_splits(splits: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
     }
 
 
+def _format_calibration_row(messages: list[dict[str, str]], chat_template: str) -> str:
+    """Format a conversation into Gemma 3 or ChatML calibration text."""
+    if chat_template == "gemma":
+        system_parts: list[str] = []
+        turns: list[tuple[str, str]] = []
+        for msg in messages:
+            role = msg["role"]
+            content = msg["content"]
+            if role == "system":
+                system_parts.append(content)
+            elif role == "assistant":
+                turns.append(("model", content))
+            else:
+                turns.append(("user", content))
+        if system_parts and turns and turns[0][0] == "user":
+            sys_prefix = "\n\n".join(system_parts)
+            turns[0] = ("user", f"{sys_prefix}\n\n{turns[0][1]}")
+        parts = [f"<start_of_turn>{role}\n{content}<end_of_turn>" for role, content in turns]
+        return "<bos>" + "\n".join(parts)
+
+    if chat_template == "chatml":
+        parts = [f"<|im_start|>{msg['role']}\n{msg['content']}<|im_end|>" for msg in messages]
+        return "\n".join(parts)
+
+    raise ValueError(f"Unsupported chat_template for calibration: {chat_template!r}")
+
+
 def _write_imatrix_calibration(
     train_rows: list[dict[str, Any]],
     out_path: Path,
     rng: random.Random,
     max_samples: int = 120,
+    chat_template: str = "gemma",
 ) -> Path:
     """Export balanced 50% EN / 50% AR clean culinary text for llama-imatrix calibration."""
     en_rows = [r for r in train_rows if r.get("language") == "en"]
@@ -906,12 +934,7 @@ def _write_imatrix_calibration(
     for a, b in zip(en_rows[:half], ar_rows[:half]):
         selected.extend([a, b])
 
-    chunks: list[str] = []
-    for row in selected:
-        parts = []
-        for msg in row["messages"]:
-            parts.append(f"<|im_start|>{msg['role']}\n{msg['content']}<|im_end|>")
-        chunks.append("\n".join(parts))
+    chunks = [_format_calibration_row(row["messages"], chat_template) for row in selected]
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text("\n\n".join(chunks) + "\n", encoding="utf-8")
@@ -924,6 +947,7 @@ def build_dataset(
     stats_output: Path = DEFAULT_STATS_OUTPUT,
     total_examples: int = 2400,
     seed: int = 42,
+    chat_template: str = "gemma",
 ) -> dict[str, Any]:
     """Generate stratified 50% EN / 50% AR train/val/test JSONL files for Chefly LLM."""
     if not curated_path.is_file():
@@ -939,11 +963,11 @@ def build_dataset(
     ar_total = total_examples - en_total
 
     def _per_lang_counts(n: int) -> dict[str, int]:
-        # 45% Chat (split across full recipes, RAG recipes, replay ~11-12% overall, Q&A, refusals)
+        # 45% Chat (split across full recipes, RAG recipes, replay ~10-11% overall, Q&A, refusals)
         chat_n = round(n * 0.45)
-        chat_recipe = round(chat_n * 0.35)
-        chat_rag = round(chat_n * 0.20)
-        chat_replay = round(chat_n * 0.25)  # ~11.25% of total dataset
+        chat_recipe = round(chat_n * 0.33)
+        chat_rag = round(chat_n * 0.24)
+        chat_replay = round(chat_n * 0.23)
         chat_qa = round(chat_n * 0.10)
         chat_off_topic = max(1, chat_n - (chat_recipe + chat_rag + chat_replay + chat_qa))
 
@@ -1044,6 +1068,7 @@ def build_dataset(
         splits["train"],
         output_dir / "imatrix_calibration.txt",
         rng,
+        chat_template=chat_template,
     )
 
     task_counts = Counter(r["task"] for rows in splits.values() for r in rows)
@@ -1070,6 +1095,7 @@ def build_dataset(
         "replay_examples": replay_count,
         "rag_grounded_chat_examples": rag_chat_count,
         "imatrix_calibration_file": str(calib_path),
+        "chat_template": chat_template,
         "validation": validation,
         "seed": seed,
     }
@@ -1088,6 +1114,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--stats-output", type=Path, default=DEFAULT_STATS_OUTPUT)
     parser.add_argument("--total-examples", type=int, default=2400)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--chat-template", choices=["gemma", "chatml"], default="gemma")
     return parser
 
 
@@ -1101,6 +1128,7 @@ def main(argv: list[str] | None = None) -> int:
         stats_output=args.stats_output,
         total_examples=args.total_examples,
         seed=args.seed,
+        chat_template=args.chat_template,
     )
     print(json.dumps(stats, indent=2, ensure_ascii=False))
     return 0

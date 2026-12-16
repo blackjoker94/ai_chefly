@@ -1,12 +1,17 @@
 {
-  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "base_model": "unsloth/gemma-3-1b-it",
+  "base_gguf_repo": "unsloth/gemma-3-1b-it-GGUF",
+  "base_gguf_file": "gemma-3-1b-it-Q4_K_M.gguf",
+  "chat_template": "gemma",
   "alternative_candidates": [
-    "Qwen/Qwen2.5-3B-Instruct",
     "google/gemma-3-1b-it",
-    "google/gemma-3-4b-it"
+    "unsloth/gemma-3-4b-it",
+    "Qwen/Qwen3-1.7B"
   ],
   "max_seq_length": 2048,
   "load_in_4bit": false,
+  "allow_fp16": false,
+  "merge_dtype": "bfloat16",
   "lora": {
     "r": 16,
     "lora_alpha": 32,
@@ -23,8 +28,8 @@
     ]
   },
   "training": {
-    "num_train_epochs": 2,
-    "learning_rate": 7e-5,
+    "num_train_epochs": 3,
+    "learning_rate": 1e-4,
     "lr_scheduler_type": "cosine",
     "warmup_ratio": 0.08,
     "per_device_train_batch_size": 2,
@@ -47,6 +52,6 @@
   "loss_masking": {
     "assistant_only": true,
     "preserve_chat_template": true,
-    "required_eos_token": "<|im_end|>"
+    "required_eos_token": "auto"
   }
 }

@@ -1,13 +1,13 @@
 """Conservative LoRA fine-tuning script for Chefly with assistant-only loss masking.
 
 Key safeguards against catastrophic forgetting and broken stopping:
-- Low learning rate (7e-5 default, cosine schedule with warmup)
-- Moderate LoRA rank (r=16, alpha=32, dropout=0.05), max 2 epochs
+- Conservative LoRA rank (r=16, alpha=32, dropout=0.05), cosine schedule with warmup
+- Safe Gemma 3 T4 precision handling (FP32 training on GPUs without BF16, eager attention, BF16 merge)
 - Early stopping on validation loss (`load_best_model_at_end=True`)
 - Assistant-only loss masking: system & user prompt tokens are masked to -100,
-  while assistant response tokens AND closing `<|im_end|>` EOS tokens are trained
-- Preserves base Qwen2.5 tokenizer & ChatML chat template unmodified
-- Merges best LoRA adapter into FP16 Hugging Face weights for imatrix GGUF export
+  while assistant response tokens AND closing turn EOS tokens (`<end_of_turn>` or `<|im_end|>`) are trained
+- Preserves base model tokenizer & native chat template unmodified
+- Merges best LoRA adapter into BF16/FP16 Hugging Face weights for imatrix GGUF export
 """
 
 from __future__ import annotations
@@ -74,24 +74,80 @@ def _load_jsonl(path: Path) -> list[dict[str, Any]]:
     ]
 
 
-def _verify_chatml_tokenizer(tokenizer: Any, required_eos: str = "<|im_end|>") -> tuple[list[int], int]:
-    """Verify Qwen2.5 ChatML tokens and chat template are intact without mutating them."""
-    if required_eos:
-        eos_id = tokenizer.convert_tokens_to_ids(required_eos)
-        if eos_id is None or eos_id == getattr(tokenizer, "unk_token_id", None):
-            raise ValueError(f"Required EOS token {required_eos!r} missing from tokenizer vocab.")
-        if tokenizer.eos_token != required_eos:
-            print(
-                f"[warn] tokenizer.eos_token={tokenizer.eos_token!r}, keeping ChatML end token {required_eos!r} (id={eos_id})",
-                flush=True,
-            )
-    else:
-        eos_id = tokenizer.eos_token_id
+def _is_gemma3_model(model_name: str) -> bool:
+    lower = model_name.lower()
+    return "gemma-3" in lower or "gemma3" in lower
 
-    header_ids = tokenizer.encode("<|im_start|>assistant\n", add_special_tokens=False)
+
+def _resolve_precision_mode(
+    base_model: str,
+    bf16_supported: bool,
+    allow_fp16: bool = True,
+) -> tuple[str, bool, bool]:
+    """Return ``(dtype_name, use_bf16, use_fp16)`` avoiding Gemma 3 FP16 overflow on T4."""
+    effective_allow_fp16 = allow_fp16 and not _is_gemma3_model(base_model)
+    if bf16_supported:
+        return ("bfloat16", True, False)
+    if effective_allow_fp16:
+        return ("float16", False, True)
+    return ("float32", False, False)
+
+
+def _resolve_turn_tokens(tokenizer: Any, required_eos: str = "auto") -> tuple[list[int], int, str]:
+    """Detect Gemma 3 or ChatML turn boundary tokens without mutating the tokenizer."""
+    unk_id = getattr(tokenizer, "unk_token_id", None)
+    tpl_str = str(getattr(tokenizer, "chat_template", "") or "")
+
+    def _valid_token_id(token: str) -> int | None:
+        tid = tokenizer.convert_tokens_to_ids(token)
+        if tid is None or tid == unk_id:
+            return None
+        return int(tid)
+
+    if required_eos and required_eos != "auto":
+        eos_id = _valid_token_id(required_eos)
+        if eos_id is None:
+            raise ValueError(f"Required EOS token {required_eos!r} missing from tokenizer vocab.")
+        template_name = "gemma" if required_eos == "<end_of_turn>" else "chatml"
+    else:
+        gemma_eos_id = _valid_token_id("<end_of_turn>")
+        gemma_start_id = _valid_token_id("<start_of_turn>")
+        chatml_eos_id = _valid_token_id("<|im_end|>")
+        if gemma_eos_id is not None and (gemma_start_id is not None or "<start_of_turn>" in tpl_str):
+            eos_id = gemma_eos_id
+            template_name = "gemma"
+        elif chatml_eos_id is not None:
+            eos_id = chatml_eos_id
+            template_name = "chatml"
+        else:
+            raise ValueError(
+                "Could not detect turn EOS token (<end_of_turn> or <|im_end|>) in tokenizer vocab."
+            )
+
+    header_ids: list[int] = []
+    if hasattr(tokenizer, "apply_chat_template") and callable(tokenizer):
+        try:
+            probe = [{"role": "user", "content": "hi"}]
+            no_gen_text = tokenizer.apply_chat_template(
+                probe, tokenize=False, add_generation_prompt=False
+            )
+            with_gen_text = tokenizer.apply_chat_template(
+                probe, tokenize=False, add_generation_prompt=True
+            )
+            ids_no_gen = list(tokenizer(no_gen_text, add_special_tokens=False)["input_ids"])
+            ids_with_gen = list(tokenizer(with_gen_text, add_special_tokens=False)["input_ids"])
+            if len(ids_with_gen) > len(ids_no_gen) and ids_with_gen[: len(ids_no_gen)] == ids_no_gen:
+                header_ids = ids_with_gen[len(ids_no_gen) :]
+        except Exception:
+            header_ids = []
+
     if not header_ids:
-        raise ValueError("Could not encode '<|im_start|>assistant\\n' header.")
-    return list(header_ids), int(eos_id)
+        header_str = "<start_of_turn>model\n" if template_name == "gemma" else "<|im_start|>assistant\n"
+        header_ids = list(tokenizer.encode(header_str, add_special_tokens=False))
+
+    if not header_ids:
+        raise ValueError(f"Could not resolve assistant turn header tokens for {template_name!r}.")
+    return list(header_ids), int(eos_id), template_name
 
 
 def _tokenize_and_mask_rows(
@@ -130,6 +186,10 @@ def _tokenize_and_mask_rows(
         )
     if skipped:
         print(f"[warn] Skipped {skipped} examples with no unmasked assistant tokens.", flush=True)
+    if not encoded_rows:
+        raise RuntimeError(
+            "All examples were skipped during assistant-only masking; check chat template turn tokens."
+        )
     return encoded_rows
 
 
@@ -174,22 +234,38 @@ def train_and_merge(
         train_cfg["num_train_epochs"] = epochs_override
 
     bf16_ok = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
-    compute_dtype = torch.bfloat16 if bf16_ok else torch.float16
+    allow_fp16 = bool(cfg.get("allow_fp16", True))
+    train_dtype_name, use_bf16, use_fp16 = _resolve_precision_mode(
+        base_model, bf16_supported=bf16_ok, allow_fp16=allow_fp16
+    )
+    dtype_map = {
+        "bfloat16": torch.bfloat16,
+        "float16": torch.float16,
+        "float32": torch.float32,
+    }
+    compute_dtype = dtype_map[train_dtype_name]
 
     tokenizer = AutoTokenizer.from_pretrained(base_model, use_fast=True)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
-    required_eos = cfg.get("loss_masking", {}).get("required_eos_token", "<|im_end|>")
-    assistant_header_ids, im_end_id = _verify_chatml_tokenizer(tokenizer, required_eos=required_eos)
+    required_eos = cfg.get("loss_masking", {}).get("required_eos_token", "auto")
+    assistant_header_ids, turn_eos_id, template_name = _resolve_turn_tokens(
+        tokenizer, required_eos=required_eos
+    )
+    print(
+        f"[setup] base_model={base_model} | template={template_name} | train_dtype={train_dtype_name} "
+        f"| header_ids={assistant_header_ids} | eos_id={turn_eos_id}",
+        flush=True,
+    )
 
     train_raw = _load_jsonl(train_path)
     val_raw = _load_jsonl(val_path)
     train_records = _tokenize_and_mask_rows(
-        train_raw, tokenizer, max_seq_length, assistant_header_ids, im_end_id
+        train_raw, tokenizer, max_seq_length, assistant_header_ids, turn_eos_id
     )
     val_records = _tokenize_and_mask_rows(
-        val_raw, tokenizer, max_seq_length, assistant_header_ids, im_end_id
+        val_raw, tokenizer, max_seq_length, assistant_header_ids, turn_eos_id
     )
 
     # Sanity check: display token masking ratio on first sample
@@ -213,6 +289,8 @@ def train_and_merge(
         "device_map": "auto",
         dtype_kwarg: compute_dtype,
     }
+    if _is_gemma3_model(base_model):
+        model_kwargs["attn_implementation"] = "eager"
     if load_in_4bit:
         model_kwargs["quantization_config"] = BitsAndBytesConfig(
             load_in_4bit=True,
@@ -277,8 +355,8 @@ def train_and_merge(
         load_best_model_at_end=bool(train_cfg["load_best_model_at_end"]),
         metric_for_best_model=str(train_cfg["metric_for_best_model"]),
         greater_is_better=bool(train_cfg["greater_is_better"]),
-        fp16=not bf16_ok,
-        bf16=bf16_ok,
+        fp16=use_fp16,
+        bf16=use_bf16,
         gradient_checkpointing=True,
         optim="adamw_torch",
         seed=int(train_cfg["seed"]),
@@ -303,7 +381,13 @@ def train_and_merge(
     tokenizer.save_pretrained(str(lora_dir))
     print(f"Saved best LoRA adapter -> {lora_dir}", flush=True)
 
-    merged_dir = output_dir / "chefly_merged_fp16"
+    default_merge_dtype = "bfloat16" if _is_gemma3_model(base_model) or not allow_fp16 else "float16"
+    merge_dtype_name = str(cfg.get("merge_dtype", default_merge_dtype)).lower()
+    if merge_dtype_name not in dtype_map:
+        raise ValueError(f"Unsupported merge_dtype: {merge_dtype_name!r}")
+    merge_dtype = dtype_map[merge_dtype_name]
+
+    merged_dir = output_dir / "chefly_merged"
     if not skip_merge:
         from peft import PeftModel
 
@@ -311,21 +395,24 @@ def train_and_merge(
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 
-        # Always merge onto clean FP16 base weights (never NF4) to avoid dequantization drift
-        base_fp16 = AutoModelForCausalLM.from_pretrained(
+        # Merge onto clean BF16/FP16 base weights (never NF4) to avoid dequantization drift
+        base_full = AutoModelForCausalLM.from_pretrained(
             base_model,
             device_map="cpu",
-            **{dtype_kwarg: torch.float16},
+            **{dtype_kwarg: merge_dtype},
         )
-        peft_loaded = PeftModel.from_pretrained(base_fp16, str(lora_dir))
+        peft_loaded = PeftModel.from_pretrained(base_full, str(lora_dir))
         merged = peft_loaded.merge_and_unload()
         merged_dir.mkdir(parents=True, exist_ok=True)
         merged.save_pretrained(str(merged_dir), safe_serialization=True)
         tokenizer.save_pretrained(str(merged_dir))
-        print(f"Saved merged FP16 model -> {merged_dir}", flush=True)
+        print(f"Saved merged {merge_dtype_name} model -> {merged_dir}", flush=True)
 
     summary = {
         "base_model": base_model,
+        "chat_template": template_name,
+        "train_dtype": train_dtype_name,
+        "merge_dtype": merge_dtype_name,
         "load_in_4bit": load_in_4bit,
         "lora": lora_cfg,
         "learning_rate": train_cfg["learning_rate"],

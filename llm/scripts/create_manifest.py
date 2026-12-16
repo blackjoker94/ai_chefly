@@ -27,12 +27,12 @@ def build_manifest(
     download_url: str,
     model_id: str = "chefly-chef-llm",
     version: str = "1.0.0",
-    base_model: str = "Qwen/Qwen2.5-1.5B-Instruct",
+    base_model: str = "unsloth/gemma-3-1b-it",
     quantization: str = "Q4_K_M",
     model_format: str = "gguf",
     min_ram_gb: int = 4,
     context_length: int = 2048,
-    chat_template: str = "chatml",
+    chat_template: str = "gemma",
 ) -> dict[str, Any]:
     """Create a validated manifest dict for Chefly's ``ModelDownloadManager``."""
     if not model_path.is_file():
@@ -72,12 +72,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--out", type=Path, required=True, help="Destination model_manifest.json path.")
     parser.add_argument("--model-id", default="chefly-chef-llm")
     parser.add_argument("--version", default="1.0.0")
-    parser.add_argument("--base-model", default="Qwen/Qwen2.5-1.5B-Instruct")
+    parser.add_argument("--base-model", default="unsloth/gemma-3-1b-it")
     parser.add_argument("--quantization", default="Q4_K_M")
     parser.add_argument("--format", dest="model_format", default="gguf")
     parser.add_argument("--min-ram-gb", type=int, default=4)
     parser.add_argument("--context-length", type=int, default=2048)
-    parser.add_argument("--chat-template", default="chatml")
+    parser.add_argument("--chat-template", default="gemma")
     return parser
 
 
