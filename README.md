@@ -1,6 +1,6 @@
 # Chefly AI (`ai_chefly`)
 
-Custom **Computer Vision**, **Offline Recipe RAG**, and **Fine-Tuned On-Device LLM** pipelines built to power the [Chefly](https://github.com/YOUR_USERNAME/chefly) Flutter app **100% offline with \$0 backend hosting**.
+Custom **Computer Vision**, **Offline Recipe RAG**, and **Fine-Tuned On-Device LLM** pipelines built to power the [Chefly](https://github.com/blackjoker94/chefly) Flutter app **100% offline with \$0 backend hosting**.
 
 > **Start here:** Read the full step-by-step engineering roadmap in [PLAN.md](PLAN.md).
 
@@ -12,7 +12,7 @@ Custom **Computer Vision**, **Offline Recipe RAG**, and **Fine-Tuned On-Device L
 | :--- | :--- | :--- | :--- | :--- |
 | **Ingredient Camera Scanner** | `vision/` | Fine-tuned **YOLOv8n** (Object Detection) | `ingredient_detector.tflite` + `labels.txt` | ~6–10 MB (bundled in app) |
 | **Offline Recipe RAG** | `rag/` | Curated Recipe Dataset + **SQLite FTS5** (+ optional embeddings) | `recipes.db` | ~15–30 MB (bundled in app) |
-| **Offline Chef LLM** | `llm/` | **Qwen2.5-1.5B-Instruct** or **Gemma-3-1B-IT** (Unsloth QLoRA, 4-bit) | 4-bit GGUF / `.task` on **Hugging Face** + `model_manifest.json` | ~700 MB – 1.1 GB (on-demand Wi-Fi download) |
+| **Offline Chef LLM** | `llm/` | **Gemma-3-1B-IT** (`unsloth/gemma-3-1b-it`, LoRA + bilingual `imatrix`) | 4-bit `Q4_K_M` GGUF on **Hugging Face** + `model_manifest.json` | ~769 MB (on-demand Wi-Fi download) |
 
 ---
 
@@ -53,5 +53,5 @@ ai_chefly/
 
 ## Companion Links
 
-- **Flutter Mobile App:** `chefly` (`D:\programming\projects\chefly`) *(add GitHub URL once pushed)*
-- **Hugging Face Model Repo:** [joe94/chefly-qwen2.5-1.5b-gguf](https://huggingface.co/joe94/chefly-qwen2.5-1.5b-gguf)
+- **Flutter Mobile App:** [`blackjoker94/chefly`](https://github.com/blackjoker94/chefly) (`D:\programming\projects\chefly`)
+- **Hugging Face Model Repo (v2 Gemma 3 1B):** [joe94/chefly-gemma3-1b-gguf](https://huggingface.co/joe94/chefly-gemma3-1b-gguf) *(v1 legacy: [joe94/chefly-qwen2.5-1.5b-gguf](https://huggingface.co/joe94/chefly-qwen2.5-1.5b-gguf))*

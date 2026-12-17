@@ -10,11 +10,11 @@ CHAT_RAG_HEADER = (
 )
 
 TASK_GENERATION_PARAMS: dict[str, dict[str, float | int]] = {
-    "chat": {"max_tokens": 640, "temperature": 0.4},
-    "generateRecipe": {"max_tokens": 768, "temperature": 0.45},
-    "optimizeRecipe": {"max_tokens": 768, "temperature": 0.5},
-    "suggestFromIngredients": {"max_tokens": 1024, "temperature": 0.5},
-    "trendyRecipes": {"max_tokens": 1200, "temperature": 0.4},
+    "chat": {"max_tokens": 640, "temperature": 0.25},
+    "generateRecipe": {"max_tokens": 768, "temperature": 0.2},
+    "optimizeRecipe": {"max_tokens": 768, "temperature": 0.2},
+    "suggestFromIngredients": {"max_tokens": 1024, "temperature": 0.2},
+    "trendyRecipes": {"max_tokens": 1400, "temperature": 0.25},
 }
 
 BASE_PERSONA = (

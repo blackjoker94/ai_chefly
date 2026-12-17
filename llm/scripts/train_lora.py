@@ -225,7 +225,7 @@ def _tokenize_and_mask_rows(
         input_ids = list(enc["input_ids"])
         attention_mask = list(enc["attention_mask"])
         labels = mask_non_assistant_labels(input_ids, assistant_header_ids, im_end_id)
-        if all(lbl == -100 for lbl in labels):
+        if all(lbl == -100 for lbl in labels) or im_end_id not in labels:
             skipped += 1
             continue
         encoded_rows.append(
@@ -389,6 +389,10 @@ def train_and_merge(
     for stale in ckpt_dir.glob("checkpoint-*"):
         if stale.is_dir():
             shutil.rmtree(stale, ignore_errors=True)
+    extra_train_kwargs: dict[str, Any] = {}
+    if "group_by_length" in inspect.signature(TrainingArguments.__init__).parameters:
+        extra_train_kwargs["group_by_length"] = True
+
     training_args = TrainingArguments(
         output_dir=str(ckpt_dir),
         num_train_epochs=float(train_cfg["num_train_epochs"]),
@@ -415,6 +419,7 @@ def train_and_merge(
         optim="adamw_torch",
         seed=int(train_cfg["seed"]),
         report_to="none",
+        **extra_train_kwargs,
     )
 
     patience = int(train_cfg.get("early_stopping_patience", 2))
@@ -431,7 +436,7 @@ def train_and_merge(
 
     lora_dir = output_dir / "chefly_lora"
     lora_dir.mkdir(parents=True, exist_ok=True)
-    model.save_pretrained(str(lora_dir))
+    trainer.model.save_pretrained(str(lora_dir))
     tokenizer.save_pretrained(str(lora_dir))
     print(f"Saved best LoRA adapter -> {lora_dir}", flush=True)
 

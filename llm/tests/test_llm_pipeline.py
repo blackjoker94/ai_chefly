@@ -754,6 +754,34 @@ class LlmPipelineTests(unittest.TestCase):
         self.assertNotIn("Fine-Tuned LoRA (After)", md)
         self.assertIn("4-Bit GGUF (Quantized)", md)
 
+    def test_tokenize_and_mask_rows_skips_truncated_examples_missing_eos(self) -> None:
+        class _DummyTok:
+            def apply_chat_template(self, msgs, tokenize=False, add_generation_prompt=False):
+                return " ".join(m["content"] for m in msgs)
+
+            def __call__(self, text, truncation=True, max_length=10, add_special_tokens=False):
+                if "long" in text:
+                    # Truncated before EOS (106)
+                    ids = [105, 2364, 107, 10, 106, 105, 4316, 107, 20, 21]
+                else:
+                    # Fits completely with closing EOS (106)
+                    ids = [105, 2364, 107, 10, 106, 105, 4316, 107, 20, 106]
+                return {"input_ids": ids[:max_length], "attention_mask": [1] * len(ids[:max_length])}
+
+        rows = [
+            {"messages": [{"role": "user", "content": "long"}, {"role": "assistant", "content": "a"}]},
+            {"messages": [{"role": "user", "content": "ok"}, {"role": "assistant", "content": "b"}]},
+        ]
+        encoded = _tokenize_and_mask_rows(
+            rows,
+            _DummyTok(),
+            max_seq_length=10,
+            assistant_header_ids=[105, 4316, 107],
+            im_end_id=106,
+        )
+        self.assertEqual(len(encoded), 1)
+        self.assertIn(106, encoded[0]["labels"])
+
     def test_verify_rag_gate_contract_passes_on_real_recipes_db(self) -> None:
         self.assertEqual(verify_rag_gate_contract(), [])
 
