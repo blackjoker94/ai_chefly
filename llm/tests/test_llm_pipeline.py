@@ -31,13 +31,19 @@ from evaluate_model import (  # noqa: E402
     score_prediction,
     validate_ai_recipe,
 )
-from gguf_eval_gate import build_gate_cases, evaluate_gate_outputs  # noqa: E402
+from gguf_eval_gate import (  # noqa: E402
+    build_gate_cases,
+    evaluate_chat_gate_case,
+    evaluate_gate_outputs,
+    verify_rag_gate_contract,
+)
 from prompts import CHAT_RAG_HEADER  # noqa: E402
 from train_lora import (  # noqa: E402
     _preserve_base_tokenizer_assets,
     _resolve_precision_mode,
     _resolve_turn_tokens,
     _resolve_warmup_kwargs,
+    _tokenize_and_mask_rows,
     mask_non_assistant_labels,
 )
 
@@ -694,6 +700,9 @@ class LlmPipelineTests(unittest.TestCase):
                 self.assertNotIn("نباتي نباتي", joined)
                 self.assertNotIn("ذرة ذرة", joined)
                 self.assertNotIn("للقرنبيط", joined)
+
+    def test_verify_rag_gate_contract_passes_on_real_recipes_db(self) -> None:
+        self.assertEqual(verify_rag_gate_contract(), [])
 
 
 if __name__ == "__main__":

@@ -24,9 +24,10 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 LLM_SCRIPTS_DIR = REPO_ROOT / "llm" / "scripts"
+RAG_SCRIPTS_DIR = REPO_ROOT / "rag" / "scripts"
 EVAL_DIR = Path(__file__).resolve().parent
 
-for p in (LLM_SCRIPTS_DIR, EVAL_DIR):
+for p in (LLM_SCRIPTS_DIR, RAG_SCRIPTS_DIR, EVAL_DIR):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
@@ -45,6 +46,7 @@ from prompts import (  # noqa: E402
 )
 
 DEFAULT_CURATED_PATH = REPO_ROOT / "rag" / "data" / "curated_recipes.json"
+DEFAULT_DB_PATH = REPO_ROOT / "exports" / "rag" / "recipes.db"
 
 
 def _load_rag_recipe(curated_path: Path, recipe_name: str) -> dict[str, Any]:
@@ -77,9 +79,9 @@ def _format_rag_context_block(recipe: dict[str, Any], prefer_arabic: bool = Fals
     steps = " ".join(f"{idx}. {s}" for idx, s in enumerate(recipe["steps"], start=1))
     return (
         f"{CHAT_RAG_HEADER}\n"
-        f"Name: {recipe['name']} ({recipe['cookingTimeMinutes']} min, {recipe['difficulty']})\n"
-        f"Ingredients: {ings}\n"
-        f"Steps: {steps}"
+        f"1. {recipe['name']} ({recipe['cookingTimeMinutes']} min, {recipe['difficulty']})\n"
+        f"   Ingredients: {ings}\n"
+        f"   Method: {steps}"
     )
 
 
@@ -303,9 +305,15 @@ def build_gate_cases(curated_path: Path = DEFAULT_CURATED_PATH) -> list[dict[str
             "user_prompt": (
                 "المكونات المتاحة: فراخ، أرز، توم، زبدة\n\n"
                 "Relevant local recipes:\n"
-                "1. فراخ بالتوم والأرز في طاسة واحدة (22 min, Easy): 400 جم صدور فراخ، 1 كوب أرز، 4 فصوص توم، 2 كوب شوربة\n"
-                "2. ملوخية بالفراخ والأرز (40 min, Medium): 500 جم فراخ، 400 جم ملوخية، 1.5 كوب أرز، 2 ملعقة زبدة\n"
-                "3. أرز بالشعرية (22 min, Easy): 1.5 كوب أرز، 1/2 كوب شعرية، 2 ملعقة زبدة"
+                "1. فراخ بالتوم والأرز في طاسة واحدة (22 دقيقة، سهل)\n"
+                "   المكونات: 400 جم صدور فراخ مكعبات، 1 كوب أرز، 4 فصوص توم، 1 بصلة مفرومة، 2 كوب شوربة\n"
+                "   الخطوات: شوح مكعبات الفراخ في زيت الزيتون 5 دقائق ثم أضف البصل والتوم دقيقتين. أضف الأرز والشوربة وغط الطاسة 14 دقيقة على نار هادئة حتى ينضج الأرز.\n\n"
+                "2. ملوخية بالفراخ والأرز (40 دقيقة، متوسط)\n"
+                "   المكونات: 500 جم صدور أو أوراك فراخ، 400 جم ملوخية مفرومة ناعم، 6 فصوص توم مهروس، 1.5 كوب أرز أبيض\n"
+                "   الخطوات: اسلق الفراخ مع البصل والملح 25 دقيقة واحتفظ بـ 4 أكواب شوربة. اطبخ الأرز مع ملعقة زبدة حتى ينضج.\n\n"
+                "3. أرز بالشعرية (22 دقيقة، سهل)\n"
+                "   المكونات: 1.5 كوب أرز مصري مغسول ومصفى، 1/2 كوب شعرية، 2 ملعقة كبيرة زبدة أو زيت\n"
+                "   الخطوات: حمر الشعرية في الزبدة والزيت حتى تصبح ذهبية اللون. أضف الأرز وقلبه دقيقتين ثم صب الماء الساخن والملح."
             ),
         },
         {"id": "json_ing_5", "task": "suggestFromIngredients", "language": "ar", "user_prompt": "عندي المكونات دي في التلاجة: بيض، طماطم، بصل، جبنة"},
@@ -482,6 +490,33 @@ def evaluate_gate_outputs(
     }
 
 
+def verify_rag_gate_contract(db_path: Path = DEFAULT_DB_PATH) -> list[str]:
+    """Verify chat RAG matches Fattah/Chicken recipes and returns empty on off-topic/Q&A."""
+    from query_rag import search_chat_rag_recipes
+
+    if not db_path.is_file():
+        return []
+
+    failures: list[str] = []
+    fattah = search_chat_rag_recipes(db_path, "طريقة عمل الفتة المصري؟", limit=1, prefer_arabic=True)
+    if not fattah or "فتة" not in fattah[0]["name"]:
+        failures.append("rag_missing_fattah_on_arabic_query")
+
+    chicken = search_chat_rag_recipes(db_path, "طريقة عمل الفراخ في الفرن", limit=1, prefer_arabic=True)
+    if not chicken or "فراخ" not in chicken[0]["name"]:
+        failures.append("rag_missing_oven_chicken_on_arabic_query")
+
+    for bad_q, ar_flag in (
+        ("Who won the World Cup?", False),
+        ("مين هيكسب كأس العالم الجاي؟", True),
+        ("What can I use instead of butter?", False),
+        ("مفيش زبدة عندي أستخدم إيه بدالها؟", True),
+    ):
+        if search_chat_rag_recipes(db_path, bad_q, limit=1, prefer_arabic=ar_flag):
+            failures.append(f"rag_false_positive:{bad_q}")
+    return failures
+
+
 def run_gguf_gate(
     model_path: Path,
     curated_path: Path = DEFAULT_CURATED_PATH,
@@ -489,6 +524,7 @@ def run_gguf_gate(
     n_gpu_layers: int = -1,
     min_json_pass_pct: float = 95.0,
     chat_format: str | None = None,
+    db_path: Path = DEFAULT_DB_PATH,
 ) -> dict[str, Any]:
     """Run live llama.cpp inference on a final ``.gguf`` file and evaluate the gate."""
     import llama_cpp
@@ -515,6 +551,7 @@ def run_gguf_gate(
         "model_path": str(model_path),
         "n_ctx": CONTEXT_LENGTH,
         "n_gpu_layers": effective_gpu_layers,
+        "seed": 42,
         "verbose": False,
     }
     if chat_format is not None:
@@ -535,6 +572,7 @@ def run_gguf_gate(
             messages=messages,
             temperature=float(params["temperature"]),
             max_tokens=int(params["max_tokens"]),
+            seed=42,
         )
         dt_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         choice = resp["choices"][0]
@@ -551,6 +589,11 @@ def run_gguf_gate(
         baseline_report=baseline_report,
         min_json_pass_pct=min_json_pass_pct,
     )
+    rag_failures = verify_rag_gate_contract(db_path)
+    if rag_failures:
+        report["gate_failures"].extend(rag_failures)
+        report["gate_passed"] = False
+    report["rag_contract_ok"] = len(rag_failures) == 0
     report["model_path"] = str(model_path)
     report["arabic_fluency_avg"] = report["summary"]["arabic_fluency_avg"]
     return report

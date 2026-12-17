@@ -17,6 +17,7 @@ from build_recipe_db import DEFAULT_DB_PATH, build_recipe_db, extract_ingredient
 from query_rag import (  # noqa: E402
     format_rag_context,
     get_trendy_recipes,
+    search_chat_rag_recipes,
     search_recipes,
     suggest_from_ingredients,
 )
@@ -248,6 +249,24 @@ class RagPipelineTests(unittest.TestCase):
         self.assertTrue(any("خل" in ing for ing in fattah[0]["ingredients"]))
         self.assertEqual(chicken[0]["name"], "فراخ مشوية في الفرن بالتوم والجزر والبطاطس")
         self.assertTrue(any("جزر" in ing for ing in chicken[0]["ingredients"]))
+
+    def test_search_chat_rag_recipes_blocks_off_topic_and_qa_false_positives(self) -> None:
+        self.assertTrue(DEFAULT_DB_PATH.is_file())
+        self.assertEqual(search_chat_rag_recipes(DEFAULT_DB_PATH, "Who won the World Cup?"), [])
+        self.assertEqual(
+            search_chat_rag_recipes(DEFAULT_DB_PATH, "مين هيكسب كأس العالم الجاي؟", prefer_arabic=True),
+            [],
+        )
+        self.assertEqual(search_chat_rag_recipes(DEFAULT_DB_PATH, "What can I use instead of butter?"), [])
+        self.assertEqual(
+            search_chat_rag_recipes(DEFAULT_DB_PATH, "مفيش زبدة عندي أستخدم إيه بدالها؟", prefer_arabic=True),
+            [],
+        )
+        fattah = search_chat_rag_recipes(
+            DEFAULT_DB_PATH, "طريقة عمل الفتة المصري؟", limit=1, prefer_arabic=True
+        )
+        self.assertEqual(len(fattah), 1)
+        self.assertEqual(fattah[0]["name"], "الفتة المصري باللحمة")
 
 
 if __name__ == "__main__":

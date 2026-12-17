@@ -22,22 +22,113 @@ from build_recipe_db import (  # noqa: E402
 
 FTS_RESERVED_KEYWORDS = {"AND", "OR", "NOT", "NEAR"}
 
+QUERY_STOP_WORDS = {
+    # Arabic conversational/recipe filler (normalized: أ/إ/آ->ا, ة->ه, ى->ي)
+    "طريقه", "عمل", "ازاي", "اعمل", "وصفه", "مقادير", "تحضير", "عايز",
+    "عايزه", "ممكن", "كيف", "اصنع", "اطبخ", "قولي", "قلي", "شرح", "مصري",
+    "في", "من", "علي", "عن", "مع", "بيت", "منزل", "النهارده", "اليوم",
+    "سريع", "سريعه", "سهل", "سهله", "خطوه", "خطوات", "مكونات", "كوب",
+    "ملعقه",
+    # English conversational/recipe filler
+    "how", "to", "make", "cook", "recipe", "recipes", "for", "a", "an",
+    "the", "in", "of", "with", "me", "give", "please", "can", "you", "i",
+    "want", "need", "quick", "easy", "fast", "under", "min", "mins",
+    "minute", "minutes", "high", "protein", "dinner", "lunch", "breakfast",
+    "meal", "dish", "food", "cup", "cups", "tbsp", "tsp", "gram", "grams",
+    "kg", "ml", "oz", "do", "does", "did", "is", "are", "was", "at", "on",
+    "from", "home", "tonight", "today", "now", "idea", "ideas", "healthy",
+    "homemade", "step", "steps", "ingredient", "ingredients", "best", "way",
+    "scratch",
+}
 
-def sanitize_fts_query(raw_query: str, use_or: bool = False) -> str:
-    """Sanitize EN, Arabic, or Franco text into a safe SQLite FTS5 MATCH expression."""
+NON_RECIPE_QUESTION_MARKERS = (
+    "instead of",
+    "substitute",
+    "replacement for",
+    "replace ",
+    "stay fresh",
+    "in the fridge",
+    "how long does",
+    "safest way to store",
+    "store ",
+    "thaw",
+    "freeze",
+    "difference between",
+    "smoke point",
+    "convert ",
+    "deglazing",
+    # Arabic (normalized)
+    "بديل",
+    "بدالها",
+    "بداله",
+    "مفيش ",
+    "مافيش ",
+    "احفظ",
+    "تتحفظ",
+    "في التلاجه قد ايه",
+    "في الثلاجه قد ايه",
+    "فك تجميد",
+    "الفرق بين",
+    "حول المقادير",
+    "ليه الملوخيه",
+    "متتفكش",
+    "متكشش",
+)
+
+
+def is_non_recipe_chat_question(raw_query: str) -> bool:
+    """Return True when query is a substitution/storage/cooking-science Q&A, not a recipe lookup."""
+    normalized = normalize_arabic_text(raw_query.lower())
+    normalized = re.sub(r"[\u060C\u061B\u061F\u066A?.,!;:]+", " ", normalized)
+    normalized = re.sub(r"\s+", " ", normalized).strip()
+    if not normalized:
+        return False
+    return any(marker in normalized for marker in NON_RECIPE_QUESTION_MARKERS)
+
+
+def _strip_arabic_prefix(tok: str) -> str:
+    if any("\u0600" <= ch <= "\u06FF" for ch in tok):
+        if tok.startswith("وال") and len(tok) > 5:
+            return tok[3:]
+        if tok.startswith("بال") and len(tok) > 4:
+            return tok[3:]
+        if tok.startswith("ال") and len(tok) > 3:
+            return tok[2:]
+    return tok
+
+
+def extract_meaningful_fts_tokens(raw_query: str) -> list[str]:
+    """Extract normalized FTS tokens excluding conversational stop words and pure digits."""
     normalized = normalize_arabic_text(raw_query)
+    normalized = re.sub(r"[\u060C\u061B\u061F\u066A\u0640]+", " ", normalized)
     cleaned = re.sub(r"[^0-9A-Za-z_\u0600-\u06FF ]+", " ", normalized)
     tokens: list[str] = []
     for tok in cleaned.split():
         if not tok or tok.upper() in FTS_RESERVED_KEYWORDS:
             continue
-        if any("\u0600" <= ch <= "\u06FF" for ch in tok) and tok.startswith("ال") and len(tok) > 3:
-            tok = tok[2:]
+        tok = _strip_arabic_prefix(tok)
+        if tok.lower() in QUERY_STOP_WORDS or tok.isdigit():
+            continue
         tokens.append(tok)
+    return tokens
+
+
+def sanitize_fts_query(raw_query: str, use_or: bool = False) -> str:
+    """Sanitize EN, Arabic, or Franco text into a safe SQLite FTS5 MATCH expression."""
+    normalized = normalize_arabic_text(raw_query)
+    normalized = re.sub(r"[\u060C\u061B\u061F\u066A\u0640]+", " ", normalized)
+    cleaned = re.sub(r"[^0-9A-Za-z_\u0600-\u06FF ]+", " ", normalized)
+    tokens: list[str] = []
+    for tok in cleaned.split():
+        if not tok or tok.upper() in FTS_RESERVED_KEYWORDS:
+            continue
+        tokens.append(_strip_arabic_prefix(tok))
     if not tokens:
         return ""
+    meaningful = [t for t in tokens if t.lower() not in QUERY_STOP_WORDS and not t.isdigit()]
+    effective_tokens = meaningful if meaningful else tokens
     separator = " OR " if use_or else " "
-    return separator.join(tokens)
+    return separator.join(effective_tokens)
 
 
 ARABIC_DIFFICULTY_MAP = {
@@ -90,6 +181,108 @@ def _open_readonly_db(db_path: Path) -> sqlite3.Connection:
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+def _normalized_row_haystack(row: sqlite3.Row, include_ingredients: bool) -> str:
+    parts = [
+        str(row["name"] or ""),
+        str(row["name_ar"] or "") if "name_ar" in row.keys() else "",
+        str(row["slug"] or "").replace("-", " "),
+        str(row["cuisine"] or ""),
+        str(row["tags_json"] or ""),
+    ]
+    if include_ingredients:
+        parts.append(str(row["ingredients_json"] or ""))
+        if "ingredients_ar_json" in row.keys():
+            parts.append(str(row["ingredients_ar_json"] or ""))
+    return normalize_arabic_text(" ".join(parts).lower())
+
+
+def _token_matches_text(token: str, normalized_haystack: str) -> bool:
+    norm_tok = normalize_arabic_text(token.lower())
+    if not norm_tok:
+        return False
+    is_ar = any("\u0600" <= ch <= "\u06FF" for ch in norm_tok)
+    if len(norm_tok) < (2 if is_ar else 3):
+        return False
+    if norm_tok in normalized_haystack:
+        return True
+    if not is_ar and len(norm_tok) > 4 and norm_tok.endswith("s"):
+        if norm_tok[:-1] in normalized_haystack:
+            return True
+    return False
+
+
+def search_chat_rag_recipes(
+    db_path: Path,
+    query: str,
+    limit: int = 1,
+    prefer_arabic: bool = False,
+) -> list[dict[str, Any]]:
+    """Search recipes for chat RAG grounding, filtering out Q&A and off-topic OR hits."""
+    if limit <= 0 or is_non_recipe_chat_question(query):
+        return []
+    meaningful = extract_meaningful_fts_tokens(query)
+    if not meaningful:
+        return []
+
+    conn = _open_readonly_db(db_path)
+    try:
+        and_expr = " ".join(meaningful)
+        and_rows = _run_fts_query(conn, and_expr, limit, None, None)
+        if and_rows:
+            valid_and = [
+                row
+                for row in and_rows
+                if any(
+                    _token_matches_text(tok, _normalized_row_haystack(row, include_ingredients=True))
+                    for tok in meaningful
+                )
+            ]
+            if valid_and:
+                return [
+                    _row_to_ai_recipe(
+                        row,
+                        rag_meta={
+                            "score": round(-float(row["bm25_score"]), 4),
+                            "cuisine": row["cuisine"],
+                            "source": row["source"],
+                        },
+                        prefer_arabic=prefer_arabic,
+                    )
+                    for row in valid_and[:limit]
+                ]
+
+        if len(meaningful) < 2:
+            return []
+
+        or_expr = " OR ".join(meaningful)
+        or_rows = _run_fts_query(conn, or_expr, 3, None, None)
+        accepted: list[sqlite3.Row] = []
+        for row in or_rows:
+            full_haystack = _normalized_row_haystack(row, include_ingredients=True)
+            title_tag_haystack = _normalized_row_haystack(row, include_ingredients=False)
+            matched_count = sum(1 for tok in meaningful if _token_matches_text(tok, full_haystack))
+            title_tag_matched = any(_token_matches_text(tok, title_tag_haystack) for tok in meaningful)
+            if matched_count * 2 >= len(meaningful) and title_tag_matched:
+                accepted.append(row)
+                if len(accepted) >= limit:
+                    break
+
+        return [
+            _row_to_ai_recipe(
+                row,
+                rag_meta={
+                    "score": round(-float(row["bm25_score"]), 4),
+                    "cuisine": row["cuisine"],
+                    "source": row["source"],
+                },
+                prefer_arabic=prefer_arabic,
+            )
+            for row in accepted
+        ]
+    finally:
+        conn.close()
 
 
 def search_recipes(
