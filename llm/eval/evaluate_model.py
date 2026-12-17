@@ -281,15 +281,28 @@ def score_prediction(
 
     ar_score: float | None = None
     ar_issues: list[str] = []
+    lang_issues: list[str] = []
     if expected_language in {"ar", "ar_eg"}:
         ar_score, ar_issues = check_arabic_fluency(text, is_json=(task != "chat"))
+        if ar_score < 70.0 and f"low_arabic_fluency({ar_score})" not in ar_issues:
+            lang_issues.append(f"low_arabic_fluency({ar_score})")
+    elif expected_language == "en":
+        ar_chars = sum(1 for ch in text if "\u0600" <= ch <= "\u06FF")
+        cjk_chars = sum(1 for ch in text if "\u4e00" <= ch <= "\u9fff")
+        if ar_chars > 10:
+            lang_issues.append("unexpected_arabic_in_english_reply")
+        if cjk_chars > 0:
+            lang_issues.append(f"cjk_script_leakage({cjk_chars})")
+
+    all_lang_issues = [*ar_issues, *lang_issues]
+    lang_ok = (ar_score is None or ar_score >= 70.0) and len(lang_issues) == 0 and len(ar_issues) == 0
 
     if task == "chat":
         lower = _normalize_for_match(text)
         if is_off_topic:
             has_refusal = any(marker in lower for marker in REFUSAL_MARKERS)
             has_redirect = any(marker in lower for marker in CULINARY_REDIRECT_MARKERS)
-            passed = bool(text) and has_refusal and has_redirect and clean_stop and (ar_score is None or ar_score >= 70.0)
+            passed = bool(text) and has_refusal and has_redirect and clean_stop and lang_ok
             return {
                 "task": task,
                 "is_off_topic": True,
@@ -298,7 +311,7 @@ def score_prediction(
                 "redirect_detected": has_redirect,
                 "clean_stop": clean_stop,
                 "arabic_fluency": ar_score,
-                "errors": [*term_issues, *ar_issues],
+                "errors": [*term_issues, *all_lang_issues],
             }
 
         non_json_prose = len(text) >= 20 and not text.startswith(("{", "["))
@@ -311,7 +324,7 @@ def score_prediction(
             non_json_prose
             and clean_stop
             and structure_ok
-            and (ar_score is None or ar_score >= 70.0)
+            and lang_ok
         )
         return {
             "task": task,
@@ -320,7 +333,7 @@ def score_prediction(
             "structure_ok": structure_ok,
             "clean_stop": clean_stop,
             "arabic_fluency": ar_score,
-            "errors": [*term_issues, *struct_issues, *ar_issues],
+            "errors": [*term_issues, *struct_issues, *all_lang_issues],
         }
 
     expect_list = task in {"suggestFromIngredients", "trendyRecipes"}
@@ -335,7 +348,7 @@ def score_prediction(
             "clean_stop": clean_stop,
             "arabic_fluency": ar_score,
             "passed": False,
-            "errors": ["json_decode_failed", *term_issues],
+            "errors": ["json_decode_failed", *term_issues, *all_lang_issues],
         }
 
     if task in {"generateRecipe", "optimizeRecipe"}:
@@ -349,7 +362,7 @@ def score_prediction(
                 "clean_stop": clean_stop,
                 "arabic_fluency": ar_score,
                 "passed": False,
-                "errors": ["expected_single_object", *term_issues],
+                "errors": ["expected_single_object", *term_issues, *all_lang_issues],
             }
         errors = validate_ai_recipe(parsed)
         schema_ok = not errors
@@ -361,8 +374,8 @@ def score_prediction(
             "exact_count_ok": True,
             "clean_stop": clean_stop,
             "arabic_fluency": ar_score,
-            "passed": schema_ok and clean_stop,
-            "errors": [*errors, *term_issues],
+            "passed": schema_ok and clean_stop and lang_ok,
+            "errors": [*errors, *term_issues, *all_lang_issues],
         }
 
     expected_count = 3 if task == "suggestFromIngredients" else 5
@@ -376,7 +389,7 @@ def score_prediction(
             "clean_stop": clean_stop,
             "arabic_fluency": ar_score,
             "passed": False,
-            "errors": ["expected_json_array", *term_issues],
+            "errors": ["expected_json_array", *term_issues, *all_lang_issues],
         }
 
     exact_count_ok = len(parsed) == expected_count
@@ -393,8 +406,8 @@ def score_prediction(
         "exact_count_ok": exact_count_ok,
         "clean_stop": clean_stop,
         "arabic_fluency": ar_score,
-        "passed": schema_ok and exact_count_ok and clean_stop,
-        "errors": [*all_errors, *term_issues],
+        "passed": schema_ok and exact_count_ok and clean_stop and lang_ok,
+        "errors": [*all_errors, *term_issues, *all_lang_issues],
     }
 
 
@@ -524,24 +537,31 @@ def generate_benchmark_report(
         ("Average Latency", "avg_latency_ms", " ms"),
     ]
 
+    columns: list[tuple[str, dict[str, Any] | None]] = [("Base Model (Before)", before_metrics)]
+    if after_metrics is not None:
+        columns.append(("Fine-Tuned LoRA (After)", after_metrics))
+    if quantized_metrics is not None:
+        columns.append(("4-Bit GGUF (Quantized)", quantized_metrics))
+
+    header_cells = ["Metric", *(label for label, _ in columns), "Delta (Final vs. Base)"]
+    align_cells = [":---", *(":---:" for _ in columns), ":---:"]
+
     lines = [
         "# Chefly Phase 3 — Offline Chef LLM Benchmark Report",
         "",
         "Comparison on the held-out `test.jsonl` evaluation set (zero prompt overlap with training data).",
         "",
-        "| Metric | Base Model (Before) | Fine-Tuned LoRA (After) | 4-Bit GGUF (Quantized) | Delta (Final vs. Base) |",
-        "| :--- | :---: | :---: | :---: | :---: |",
+        f"| {' | '.join(header_cells)} |",
+        f"| {' | '.join(align_cells)} |",
     ]
 
     final_metrics = quantized_metrics or after_metrics
     for label, key, unit in metric_rows:
         b_val = before_metrics.get(key)
-        a_val = after_metrics.get(key) if after_metrics else None
-        q_val = quantized_metrics.get(key) if quantized_metrics else None
-
-        b_str = f"`{b_val}{unit}`" if b_val is not None else "—"
-        a_str = f"`{a_val}{unit}`" if a_val is not None else "—"
-        q_str = f"`{q_val}{unit}`" if q_val is not None else "—"
+        col_strs = []
+        for _, col_metrics in columns:
+            val = col_metrics.get(key) if col_metrics else None
+            col_strs.append(f"`{val}{unit}`" if val is not None else "—")
 
         if b_val is not None and final_metrics and final_metrics.get(key) is not None:
             diff = round(float(final_metrics[key]) - float(b_val), 2)
@@ -550,30 +570,29 @@ def generate_benchmark_report(
         else:
             d_str = "—"
 
-        lines.append(f"| {label} | {b_str} | {a_str} | {q_str} | {d_str} |")
+        lines.append(f"| {label} | {' | '.join(col_strs)} | {d_str} |")
 
     all_langs = sorted(
-        set((before_metrics.get("per_language_pass_pct") or {}).keys())
-        | set((after_metrics or {}).get("per_language_pass_pct", {}).keys())
-        | set((quantized_metrics or {}).get("per_language_pass_pct", {}).keys())
+        set().union(
+            *((m.get("per_language_pass_pct") or {}).keys() for _, m in columns if m)
+        )
     )
     if all_langs:
+        lang_headers = ["Language", *(label for label, _ in columns)]
+        lang_aligns = [":---", *(":---:" for _ in columns)]
         lines.extend([
             "",
             "## Pass Rate by Language",
             "",
-            "| Language | Base Model (Before) | Fine-Tuned LoRA (After) | 4-Bit GGUF (Quantized) |",
-            "| :--- | :---: | :---: | :---: |",
+            f"| {' | '.join(lang_headers)} |",
+            f"| {' | '.join(lang_aligns)} |",
         ])
         for lg in all_langs:
-            b_l = (before_metrics.get("per_language_pass_pct") or {}).get(lg)
-            a_l = ((after_metrics or {}).get("per_language_pass_pct") or {}).get(lg)
-            q_l = ((quantized_metrics or {}).get("per_language_pass_pct") or {}).get(lg)
-            lines.append(
-                f"| `{lg}` | {f'`{b_l}%`' if b_l is not None else '—'} | "
-                f"{f'`{a_l}%`' if a_l is not None else '—'} | "
-                f"{f'`{q_l}%`' if q_l is not None else '—'} |"
-            )
+            lang_vals = []
+            for _, col_metrics in columns:
+                val = ((col_metrics or {}).get("per_language_pass_pct") or {}).get(lg)
+                lang_vals.append(f"`{val}%`" if val is not None else "—")
+            lines.append(f"| `{lg}` | {' | '.join(lang_vals)} |")
 
     report_text = "\n".join(lines) + "\n"
     if output_md is not None:
@@ -685,6 +704,7 @@ def _run_inference(
             "model_path": model_ref,
             "n_ctx": CONTEXT_LENGTH,
             "n_gpu_layers": effective_gpu_layers,
+            "seed": 42,
             "verbose": False,
         }
         if chat_format is not None:

@@ -644,6 +644,16 @@ class LlmPipelineTests(unittest.TestCase):
             ]
             self.assertGreaterEqual(len(fattah_train), 8)
 
+    def test_evaluate_chat_gate_case_flags_unexpected_arabic_in_english_reply(self) -> None:
+        cases = {c["id"]: c for c in build_gate_cases()}
+        res = evaluate_chat_gate_case(
+            cases["en_quick_chicken"],
+            "**شاورما بالفيتا والطماطم**\n- 250 جم فراخ\n- 1 كوب طماطم\n1. اطبخها.\n2. قدمها.",
+            finish_reason="stop",
+        )
+        self.assertFalse(res["passed"])
+        self.assertIn("unexpected_arabic_in_english_reply", res["errors"])
+
     def test_build_dataset_3000_has_global_cross_task_disjoint_val_and_clean_swaps(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -700,6 +710,49 @@ class LlmPipelineTests(unittest.TestCase):
                 self.assertNotIn("نباتي نباتي", joined)
                 self.assertNotIn("ذرة ذرة", joined)
                 self.assertNotIn("للقرنبيط", joined)
+
+    def test_score_prediction_enforces_language_purity_on_json_tasks(self) -> None:
+        ar_obj = {
+            "name": "Quick Chicken Bowl",
+            "description": "English description instead of Arabic.",
+            "ingredients": ["300 g chicken breast", "1 cup white rice"],
+            "steps": ["Cook chicken.", "Serve over rice."],
+            "cookingTimeMinutes": 20,
+            "difficulty": "Easy",
+        }
+        res_ar_expected = score_prediction(
+            "generateRecipe",
+            json.dumps(ar_obj),
+            expected_language="ar",
+            finish_reason="stop",
+        )
+        self.assertFalse(res_ar_expected["passed"])
+        self.assertIn("insufficient_arabic_script", res_ar_expected["errors"])
+
+        en_obj = {
+            "name": "شاورما بالفيتا",
+            "description": "وصفة شاورما بالفيتا والطماطم والعيش البلدي",
+            "ingredients": ["400 جم فراخ", "1 كوب طماطم"],
+            "steps": ["تبل الفراخ واشوها.", "قدمها مع العيش."],
+            "cookingTimeMinutes": 20,
+            "difficulty": "Easy",
+        }
+        res_en_expected = score_prediction(
+            "generateRecipe",
+            json.dumps(en_obj, ensure_ascii=False),
+            expected_language="en",
+            finish_reason="stop",
+        )
+        self.assertFalse(res_en_expected["passed"])
+        self.assertIn("unexpected_arabic_in_english_reply", res_en_expected["errors"])
+
+    def test_generate_benchmark_report_omits_absent_after_column(self) -> None:
+        md = generate_benchmark_report(
+            {"overall_pass_pct": 55.0, "valid_json_pct": 50.0},
+            quantized_metrics={"overall_pass_pct": 96.0, "valid_json_pct": 98.0},
+        )
+        self.assertNotIn("Fine-Tuned LoRA (After)", md)
+        self.assertIn("4-Bit GGUF (Quantized)", md)
 
     def test_verify_rag_gate_contract_passes_on_real_recipes_db(self) -> None:
         self.assertEqual(verify_rag_gate_contract(), [])

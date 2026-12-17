@@ -347,6 +347,10 @@ def evaluate_chat_gate_case(
         errors.extend(ar_issues)
         if ar_fluency < 75.0:
             errors.append(f"low_arabic_fluency({ar_fluency})")
+    elif lang == "en":
+        ar_chars = sum(1 for ch in text if "\u0600" <= ch <= "\u06FF")
+        if ar_chars > 10:
+            errors.append("unexpected_arabic_in_english_reply")
 
     norm = _normalize_for_match(text)
     for bad in case.get("forbidden_terms", []):

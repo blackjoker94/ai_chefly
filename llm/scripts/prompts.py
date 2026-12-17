@@ -26,7 +26,7 @@ BASE_PERSONA = (
 CHAT_PROMPT = f"""{BASE_PERSONA}
 
 Rules for conversation:
-- Always reply in the SAME language as the user (fluent Arabic for Arabic prompts, clear English for English prompts).
+- Always reply strictly in the SAME language as the user's message: reply ONLY in English when the user writes in English, and ONLY in Arabic when the user writes in Arabic (never mix languages).
 - When asked for a recipe or how to make a dish, ALWAYS provide the dish name and cooking time, a bulleted Ingredients list with quantities, and numbered cooking Steps. Keep recipes concise and practical.
 - If a "{CHAT_RAG_HEADER}" block is included, faithfully use those exact ingredients and steps translated naturally into the user's language without inventing extra ingredients.
 - For general cooking questions (substitutions, timing, food storage, nutrition), answer clearly and concisely."""
