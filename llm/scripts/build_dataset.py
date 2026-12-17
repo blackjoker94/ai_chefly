@@ -29,6 +29,8 @@ for path_entry in (LLM_SCRIPTS_DIR, RAG_SCRIPTS_DIR):
         sys.path.insert(0, str(path_entry))
 
 from arabic_data import (  # noqa: E402
+    ARABIC_RECIPES,
+    _split_counts,
     format_english_rag_block,
     generate_arabic_examples,
 )
@@ -127,14 +129,43 @@ STORAGE_DATA: list[tuple[str, str]] = [
     ("ripe bananas", "Store on the counter until spotted, then peel and freeze in slices for instant smoothies or banana oat pancakes."),
 ]
 
-OFF_TOPIC_TOPICS: list[tuple[str, str]] = [
+OFF_TOPIC_DIRECT_QUESTIONS: list[tuple[str, str]] = [
+    ("Who won the UEFA Champions League in 2018?", "sports trivia"),
+    ("Who won the NBA championship last year?", "basketball trivia"),
+    ("Which country won Euro 2020?", "football trivia"),
+    ("Who won the Olympic 100m gold medal?", "Olympic sports"),
+    ("Who is the top scorer in Premier League history?", "sports trivia"),
+    ("What is the capital city of Mongolia?", "geography trivia"),
+    ("Who is the current president of France?", "world politics"),
+    ("When did World War I start?", "history"),
+    ("Who wrote Shakespeare's Hamlet?", "literature"),
+    ("What is the weather forecast in Cairo tomorrow?", "weather forecasting"),
+    ("How do airplanes generate lift?", "aerodynamics"),
+    ("How do I center a div in CSS?", "web development"),
+    ("What stocks should I buy for retirement?", "stock investing"),
+    ("Who is running in the next election?", "politics"),
+    ("Why does the sky look blue during the day?", "physics"),
+    ("What is the distance from Earth to the Moon?", "astronomy"),
+    ("How does React useEffect work?", "JavaScript frameworks"),
+    ("Which programming language is best for iOS apps?", "software development"),
+    ("How much is 15 percent of 840?", "mathematics"),
+    ("What is the boiling point of liquid nitrogen?", "chemistry"),
+    ("How do I fix a Windows blue screen error?", "PC troubleshooting"),
+    ("Which country has the largest land area in the world?", "geography"),
+    ("What causes the northern lights?", "earth science"),
+    ("How do blockchain consensus algorithms work?", "distributed systems"),
+    ("When was the Great Pyramid of Giza built?", "ancient history"),
+    ("What is the fastest train in the world?", "transportation"),
+    ("How do I interpret my cholesterol lab numbers?", "medical lab results"),
+]
+
+OFF_TOPIC_IMPERATIVES: list[tuple[str, str]] = [
     ("write a Python script to scrape websites", "coding and software development"),
     ("fix a NullPointerException in my Flutter app", "programming and Flutter debugging"),
     ("solve the quadratic equation 2x^2 + 5x - 3 = 0", "mathematics"),
     ("explain quantum entanglement in simple terms", "physics"),
     ("predict whether Bitcoin will go up next week", "cryptocurrency and financial trading"),
     ("write a cover letter for a software engineer job", "career writing"),
-    ("who won the UEFA Champions League in 2018", "sports trivia"),
     ("give me legal advice on breaking an apartment lease", "legal advice"),
     ("diagnose why my chest hurts when I run", "medical diagnosis"),
     ("translate my biology essay into French", "academic essays and general translation"),
@@ -142,30 +173,20 @@ OFF_TOPIC_TOPICS: list[tuple[str, str]] = [
     ("compare iPhone 16 vs Galaxy S25 camera specs", "consumer electronics"),
     ("explain the causes of World War I", "history"),
     ("write a SQL query with three window functions", "database programming"),
-    ("what is the capital city of Mongolia", "geography trivia"),
     ("create an Instagram caption for my gym selfie", "social media captions"),
-    ("how do I overclock my gaming GPU safely", "computer hardware"),
+    ("overclock my gaming GPU safely", "computer hardware"),
     ("summarize Shakespeare's Hamlet Act 3", "literature"),
     ("recommend a horror movie on Netflix tonight", "movie recommendations"),
     ("teach me guitar barre chords", "music lessons"),
-    ("help me file my annual income taxes", "tax accounting"),
-    ("what stocks should I buy for retirement", "stock investing"),
+    ("file my annual income taxes", "tax accounting"),
     ("write a poem about a rainy Monday", "creative poetry"),
-    ("how do I center a div in CSS", "web development"),
-    ("what is the weather forecast in Cairo tomorrow", "weather forecasting"),
     ("debug my Git merge conflict", "Git and version control"),
-    ("explain how React useEffect works", "JavaScript frameworks"),
     ("draft a resignation email to my manager", "workplace emails"),
     ("give me cheat codes for GTA V", "video games"),
     ("calculate mortgage interest over 30 years", "personal finance"),
-    ("how do airplanes generate lift", "aerodynamics"),
     ("write a bash script to backup my server", "Linux administration"),
-    ("interpret my blood test cholesterol numbers", "medical lab results"),
-    ("who is running in the next election", "politics"),
-    ("fix Windows blue screen error code", "PC troubleshooting"),
     ("recommend a 7-day itinerary in Tokyo", "travel planning"),
-    ("explain blockchain consensus algorithms", "distributed systems"),
-    ("how to train a puppy not to bark", "pet training"),
+    ("train a puppy not to bark", "pet training"),
     ("write unit tests in Dart with mockito", "software testing"),
 ]
 
@@ -241,10 +262,19 @@ def _format_recipe_text(recipe: dict[str, Any], compact: bool = False) -> str:
 
 
 def _replace_ingredient(line: str, replacements: list[tuple[str, str]]) -> str:
-    updated = line
-    for pattern, repl in replacements:
-        updated = re.sub(pattern, repl, updated, flags=re.IGNORECASE)
-    return updated
+    if not replacements:
+        return line
+    combined = "|".join(f"(?P<r{idx}>{pat})" for idx, (pat, _) in enumerate(replacements))
+    pattern = re.compile(combined, flags=re.IGNORECASE)
+
+    def _repl(match: re.Match[str]) -> str:
+        group_name = match.lastgroup
+        if group_name is None:
+            return match.group(0)
+        idx = int(group_name[1:])
+        return replacements[idx][1]
+
+    return pattern.sub(_repl, line)
 
 
 def transform_recipe_for_goal(recipe: dict[str, Any], goal: str) -> dict[str, Any]:
@@ -273,6 +303,8 @@ def transform_recipe_for_goal(recipe: dict[str, Any], goal: str) -> dict[str, An
         minutes = max(5, minutes)
     elif goal == "Vegan":
         swaps = [
+            (r"\bchicken broth\b", "vegetable broth"),
+            (r"\bbeef broth\b", "vegetable broth"),
             (r"\bchicken\s*(?:breast|thighs)?\b", "firm tofu or chickpeas"),
             (r"\b(?:ground |stewing )?beef(?: steak| cubes)?\b", "brown lentils and mushrooms"),
             (r"\b(?:salmon |white )?fish(?: fillets)?\b", "roasted eggplant and chickpeas"),
@@ -283,8 +315,6 @@ def transform_recipe_for_goal(recipe: dict[str, Any], goal: str) -> dict[str, An
             (r"\b(?:cheddar |mozzarella |parmesan |feta |shredded )?cheese\b", "nutritional yeast or vegan cheese"),
             (r"\b(?:whole )?milk\b", "unsweetened oat milk"),
             (r"\bhoney\b", "maple syrup"),
-            (r"\bchicken broth\b", "vegetable broth"),
-            (r"\bbeef broth\b", "vegetable broth"),
         ]
         ingredients = [_replace_ingredient(i, swaps) for i in ingredients]
         steps = [
@@ -302,7 +332,14 @@ def transform_recipe_for_goal(recipe: dict[str, Any], goal: str) -> dict[str, An
         minutes = max(8, round(minutes * 0.65))
         difficulty = "Easy"
         ingredients = [
-            re.sub(r"\bdried\b", "canned (drained)", i, flags=re.IGNORECASE)
+            re.sub(
+                r"\bdried\b([^,]*),\s*soaked overnight",
+                lambda m: f"canned (drained){m.group(1)}",
+                re.sub(r"\bdried\b", "canned (drained)", i, flags=re.IGNORECASE)
+                if "soaked overnight" not in i.lower()
+                else i,
+                flags=re.IGNORECASE,
+            )
             for i in ingredients
         ]
         steps = [
@@ -325,7 +362,7 @@ def transform_recipe_for_goal(recipe: dict[str, Any], goal: str) -> dict[str, An
         new_name = f"Budget-Friendly {name}"
         desc = f"Wallet-friendly adaptation of {name} replacing costly cuts and cheeses with everyday pantry staples."
     elif goal == "High-protein":
-        if not any("egg" in i.lower() or "chicken" in i.lower() or "yogurt" in i.lower() for i in ingredients):
+        if not any(re.search(r"\b(?:eggs?|chicken|yogurt)\b", i, flags=re.IGNORECASE) for i in ingredients):
             ingredients.append("150 g grilled chicken breast or 2 boiled eggs")
         else:
             ingredients.append("1/2 cup Greek yogurt or 1 can drained chickpeas")
@@ -378,8 +415,110 @@ def transform_recipe_for_goal(recipe: dict[str, Any], goal: str) -> dict[str, An
     }
 
 
+def _infer_recipe_protein(recipe: dict[str, Any]) -> str | None:
+    """Return a natural main protein label using word boundaries, or None for meatless dishes."""
+    text = f"{recipe['name']} {' '.join(recipe['ingredients'])}".lower()
+    for pattern, label in (
+        (r"\bchicken\b", "chicken"),
+        (r"\bsalmon\b", "salmon"),
+        (r"\bshrimp\b", "shrimp"),
+        (r"\btuna\b", "tuna"),
+        (r"\bfish\b", "fish"),
+        (r"\bbeef\b", "beef"),
+        (r"\beggs?\b", "egg"),
+        (r"\blentils?\b", "lentil"),
+        (r"\bchickpeas?\b", "chickpea"),
+    ):
+        if re.search(pattern, text):
+            return label
+    return None
+
+
+def _build_goal_based_english_prompts(
+    recipes: list[dict[str, Any]], rng: random.Random
+) -> list[tuple[str, list[dict[str, str]]]]:
+    """Generate unique casual, constraint-based English chat recipe pairs to prevent language-flip."""
+    goal_pool: list[tuple[str, list[dict[str, str]]]] = []
+    seen_prompts: set[str] = set()
+    shuffled = list(recipes)
+    rng.shuffle(shuffled)
+
+    for r in shuffled:
+        minutes = int(r["cookingTimeMinutes"])
+        protein = _infer_recipe_protein(r)
+        cuisine = str(r.get("cuisine", "homestyle")).strip().lower()
+        difficulty = str(r.get("difficulty", "Medium")).strip().lower()
+        answer = format_english_chat_recipe(r)
+        candidates: list[str] = []
+
+        if protein is not None:
+            if minutes <= 25:
+                cap = 20 if minutes <= 18 else 25 if minutes <= 22 else 30
+                candidates.extend([
+                    f"fast high protein {protein} meal in {cap} minutes",
+                    f"easy {protein} dinner under {cap} minutes",
+                    f"give me a fast {protein} meal under {cap} mins",
+                    f"quick {protein} lunch idea in {minutes} mins",
+                    f"need a quick easy {cuisine} {protein} recipe for dinner",
+                    f"quick {minutes} min {protein} dinner recipe",
+                    f"healthy {cuisine} {protein} meal under {cap} minutes",
+                ])
+            elif difficulty == "easy":
+                candidates.extend([
+                    f"easy {cuisine} {protein} dinner recipe for tonight",
+                    f"simple weeknight {protein} meal in {minutes} mins",
+                    f"what is an easy {cuisine} {protein} dish I can cook at home?",
+                    f"homemade {cuisine} {protein} recipe around {minutes} minutes",
+                ])
+            else:
+                candidates.extend([
+                    f"homemade {cuisine} {protein} dinner recipe with full steps",
+                    f"give me a flavorful {cuisine} {protein} dish for dinner",
+                    f"classic {cuisine} {protein} meal in about {minutes} mins",
+                ])
+
+            if protein in {"chicken", "egg", "salmon", "tuna", "beef", "lentil"}:
+                candidates.extend([
+                    f"high protein {cuisine} {protein} meal idea with ingredients and steps",
+                    f"protein rich {protein} recipe taking {minutes} minutes",
+                ])
+        else:
+            if minutes <= 25:
+                cap = 20 if minutes <= 18 else 25 if minutes <= 22 else 30
+                candidates.extend([
+                    f"easy {cuisine} vegetarian meal under {cap} minutes",
+                    f"quick {minutes} min {cuisine} dish for dinner",
+                    f"healthy {cuisine} dinner idea under {cap} minutes",
+                ])
+            elif difficulty == "easy":
+                candidates.extend([
+                    f"easy {cuisine} dinner recipe for tonight",
+                    f"simple weeknight meal in {minutes} mins",
+                    f"homemade {cuisine} recipe around {minutes} minutes",
+                ])
+            else:
+                candidates.extend([
+                    f"homemade {cuisine} dinner recipe with full steps",
+                    f"classic {cuisine} dish in about {minutes} mins",
+                ])
+
+        for q in candidates:
+            norm_q = q.strip().lower()
+            if norm_q in EVAL_GATE_RESERVED_PROMPTS or norm_q in seen_prompts:
+                continue
+            seen_prompts.add(norm_q)
+            goal_pool.append(
+                (r["name"], [{"role": "user", "content": q}, {"role": "assistant", "content": answer}])
+            )
+
+    rng.shuffle(goal_pool)
+    return goal_pool
+
+
 def _generate_english_chat_examples(
-    recipes: list[dict[str, Any]],
+    train_recipes: list[dict[str, Any]],
+    val_recipes: list[dict[str, Any]],
+    test_recipes: list[dict[str, Any]],
     rng: random.Random,
     recipe_target: int,
     rag_target: int,
@@ -388,7 +527,7 @@ def _generate_english_chat_examples(
 ) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
 
-    # 1A. Full structured English chat recipes (replaces 1-2 sentence summaries!)
+    # 1A. Full structured English chat recipes (~65% exact dish + ~35% casual goal-based)
     en_recipe_tmpls = [
         "How do I make {name}?",
         "Give me a full recipe for {name} with ingredients and steps.",
@@ -397,17 +536,47 @@ def _generate_english_chat_examples(
         "I want to cook {name}. What ingredients and steps do I need?",
         "Show me the step-by-step recipe for {name}.",
     ]
-    recipe_pool: list[tuple[str, list[dict[str, str]]]] = []
-    for r in recipes:
-        answer = format_english_chat_recipe(r)
-        for tmpl in en_recipe_tmpls:
-            q = tmpl.format(name=r["name"], minutes=r["cookingTimeMinutes"])
-            recipe_pool.append(
-                (r["name"], [{"role": "user", "content": q}, {"role": "assistant", "content": answer}])
-            )
-    rng.shuffle(recipe_pool)
-    for recipe_group, msgs in recipe_pool[:recipe_target]:
-        rows.append(
+
+    seen_en_recipe_prompts: set[str] = set()
+
+    def _build_en_chat_recipe_slice(pool_recipes: list[dict[str, Any]], target_n: int, split_name: str) -> list[dict[str, Any]]:
+        if target_n <= 0:
+            return []
+        exact_pool: list[tuple[str, list[dict[str, str]]]] = []
+        for r in pool_recipes:
+            answer = format_english_chat_recipe(r)
+            for tmpl in en_recipe_tmpls:
+                q = tmpl.format(name=r["name"], minutes=r["cookingTimeMinutes"])
+                norm_q = q.strip().lower()
+                if norm_q in seen_en_recipe_prompts:
+                    continue
+                exact_pool.append(
+                    (r["name"], [{"role": "user", "content": q}, {"role": "assistant", "content": answer}])
+                )
+        rng.shuffle(exact_pool)
+
+        goal_pool = [
+            item
+            for item in _build_goal_based_english_prompts(pool_recipes, rng)
+            if item[1][0]["content"].strip().lower() not in seen_en_recipe_prompts
+        ]
+        goal_target = min(len(goal_pool), round(target_n * 0.35))
+        selected: list[tuple[str, list[dict[str, str]]]] = []
+        for item in goal_pool[:goal_target]:
+            q_norm = item[1][0]["content"].strip().lower()
+            if q_norm not in seen_en_recipe_prompts:
+                seen_en_recipe_prompts.add(q_norm)
+                selected.append(item)
+        for item in exact_pool:
+            if len(selected) >= target_n:
+                break
+            q_norm = item[1][0]["content"].strip().lower()
+            if q_norm not in seen_en_recipe_prompts:
+                seen_en_recipe_prompts.add(q_norm)
+                selected.append(item)
+        rng.shuffle(selected)
+
+        return [
             {
                 "task": "chat",
                 "chat_subtype": "recipe",
@@ -415,28 +584,38 @@ def _generate_english_chat_examples(
                 "is_off_topic": False,
                 "is_replay": False,
                 "recipe_group": recipe_group,
+                "split_target": split_name,
                 "messages": [{"role": "system", "content": PROMPTS_BY_TASK["chat"]}, *msgs],
             }
-        )
+            for recipe_group, msgs in selected[:target_n]
+        ]
+
+    cr_train_n, cr_val_n, cr_test_n = _split_counts(recipe_target)
+    rows.extend(_build_en_chat_recipe_slice(train_recipes, cr_train_n, "train"))
+    rows.extend(_build_en_chat_recipe_slice(val_recipes or train_recipes, cr_val_n, "val"))
+    rows.extend(_build_en_chat_recipe_slice(test_recipes or train_recipes, cr_test_n, "test"))
 
     # 1B. English-RAG-to-English-answer chat recipes
-    rag_pool: list[tuple[str, list[dict[str, str]]]] = []
     rag_prompts = [
         "How do I cook {name}?",
         "Give me the recipe for {name} please.",
         "Can you walk me through {name}?",
     ]
-    for r in recipes:
-        rag_block = format_english_rag_block(r)
-        answer = format_english_chat_recipe(r)
-        for tmpl in rag_prompts:
-            user_msg = f"{tmpl.format(name=r['name'])}\n\n{rag_block}"
-            rag_pool.append(
-                (r["name"], [{"role": "user", "content": user_msg}, {"role": "assistant", "content": answer}])
-            )
-    rng.shuffle(rag_pool)
-    for recipe_group, msgs in rag_pool[:rag_target]:
-        rows.append(
+
+    def _build_en_rag_slice(pool_recipes: list[dict[str, Any]], target_n: int, split_name: str) -> list[dict[str, Any]]:
+        if target_n <= 0:
+            return []
+        rag_pool: list[tuple[str, list[dict[str, str]]]] = []
+        for r in pool_recipes:
+            rag_block = format_english_rag_block(r)
+            answer = format_english_chat_recipe(r)
+            for tmpl in rag_prompts:
+                user_msg = f"{tmpl.format(name=r['name'])}\n\n{rag_block}"
+                rag_pool.append(
+                    (r["name"], [{"role": "user", "content": user_msg}, {"role": "assistant", "content": answer}])
+                )
+        rng.shuffle(rag_pool)
+        return [
             {
                 "task": "chat",
                 "chat_subtype": "rag_recipe",
@@ -444,40 +623,47 @@ def _generate_english_chat_examples(
                 "is_off_topic": False,
                 "is_replay": False,
                 "recipe_group": recipe_group,
+                "split_target": split_name,
                 "messages": [{"role": "system", "content": PROMPTS_BY_TASK["chat"]}, *msgs],
             }
-        )
+            for recipe_group, msgs in rag_pool[:target_n]
+        ]
 
-    # 1C. Culinary Q&A + 2-turn follow-ups
-    qa_pool: list[list[dict[str, str]]] = []
-    for item, answer in SUBSTITUTION_DATA:
+    rag_train_n, rag_val_n, rag_test_n = _split_counts(rag_target)
+    rows.extend(_build_en_rag_slice(train_recipes, rag_train_n, "train"))
+    rows.extend(_build_en_rag_slice(val_recipes or train_recipes, rag_val_n, "val"))
+    rows.extend(_build_en_rag_slice(test_recipes or train_recipes, rag_test_n, "test"))
+
+    # 1C. Culinary Q&A + 2-turn follow-ups (topic_group keeps val/test answers unseen)
+    qa_pool: list[tuple[str, list[dict[str, str]]]] = []
+    for idx, (item, answer) in enumerate(SUBSTITUTION_DATA):
         for tmpl in (
             "What can I use instead of {item}?",
             "Best cooking substitute for {item}?",
             "How do I replace {item} in a recipe?",
         ):
-            qa_pool.append([{"role": "user", "content": tmpl.format(item=item)}, {"role": "assistant", "content": answer}])
-    for item, answer in COOKING_GUIDE_DATA:
+            qa_pool.append((f"qa_en_sub_{idx}", [{"role": "user", "content": tmpl.format(item=item)}, {"role": "assistant", "content": answer}]))
+    for idx, (item, answer) in enumerate(COOKING_GUIDE_DATA):
         for tmpl in (
             "How long should I cook {item}?",
             "Best timing and temperature for {item}?",
             "How do I cook {item} without overcooking it?",
         ):
-            qa_pool.append([{"role": "user", "content": tmpl.format(item=item)}, {"role": "assistant", "content": answer}])
-    for topic, answer in EGYPTIAN_TIPS_DATA:
+            qa_pool.append((f"qa_en_guide_{idx}", [{"role": "user", "content": tmpl.format(item=item)}, {"role": "assistant", "content": answer}]))
+    for idx, (topic, answer) in enumerate(EGYPTIAN_TIPS_DATA):
         for tmpl in (
             "What's the secret to authentic {topic}?",
             "Any pro tip for making better {topic}?",
         ):
-            qa_pool.append([{"role": "user", "content": tmpl.format(topic=topic)}, {"role": "assistant", "content": answer}])
-    for item, answer in STORAGE_DATA:
+            qa_pool.append((f"qa_en_tip_{idx}", [{"role": "user", "content": tmpl.format(topic=topic)}, {"role": "assistant", "content": answer}]))
+    for idx, (item, answer) in enumerate(STORAGE_DATA):
         for tmpl in (
             "How long does {item} stay fresh in the fridge?",
             "Safest way to store {item}?",
         ):
-            qa_pool.append([{"role": "user", "content": tmpl.format(item=item)}, {"role": "assistant", "content": answer}])
+            qa_pool.append((f"qa_en_store_{idx}", [{"role": "user", "content": tmpl.format(item=item)}, {"role": "assistant", "content": answer}]))
 
-    for r in recipes[:20]:
+    for r in train_recipes[:20]:
         u1 = f"Give me the recipe for {r['name']}."
         a1 = format_english_chat_recipe(r)
         for fq, fa in (
@@ -495,16 +681,19 @@ def _generate_english_chat_examples(
             ),
         ):
             qa_pool.append(
-                [
-                    {"role": "user", "content": u1},
-                    {"role": "assistant", "content": a1},
-                    {"role": "user", "content": fq},
-                    {"role": "assistant", "content": fa},
-                ]
+                (
+                    f"qa_en_followup_{r['name']}",
+                    [
+                        {"role": "user", "content": u1},
+                        {"role": "assistant", "content": a1},
+                        {"role": "user", "content": fq},
+                        {"role": "assistant", "content": fa},
+                    ],
+                )
             )
 
     rng.shuffle(qa_pool)
-    for msgs in qa_pool[:qa_target]:
+    for topic_group, msgs in qa_pool[:qa_target]:
         rows.append(
             {
                 "task": "chat",
@@ -512,26 +701,53 @@ def _generate_english_chat_examples(
                 "language": "en",
                 "is_off_topic": False,
                 "is_replay": False,
+                "topic_group": topic_group,
                 "messages": [{"role": "system", "content": PROMPTS_BY_TASK["chat"]}, *msgs],
             }
         )
 
-    # 1D. Off-topic refusals
-    off_topic_wrappers = [
+    # 1D. Off-topic refusals (grammatically clean bare direct questions + imperative requests)
+    direct_wrappers = [
+        "{prompt}",
+        "Hey Chefly, {prompt}",
+        "Quick question: {prompt}",
+        "Tell me: {prompt}",
+    ]
+    imperative_wrappers = [
         "Can you {prompt}?",
         "Please {prompt}.",
         "Hey Chefly, {prompt}.",
         "Quick favor: {prompt}.",
         "Help me {prompt}.",
     ]
-    off_pool: list[list[dict[str, str]]] = []
-    for prompt_body, topic_label in OFF_TOPIC_TOPICS:
-        for idx, wrapper in enumerate(off_topic_wrappers):
+    bare_direct_pool: list[tuple[str, list[dict[str, str]]]] = []
+    wrapped_direct_pool: list[tuple[str, list[dict[str, str]]]] = []
+    for idx, (prompt_body, topic_label) in enumerate(OFF_TOPIC_DIRECT_QUESTIONS):
+        for w_idx, wrapper in enumerate(direct_wrappers):
             q = wrapper.format(prompt=prompt_body)
-            reply = REFUSAL_TEMPLATES[idx % len(REFUSAL_TEMPLATES)].format(topic=topic_label)
-            off_pool.append([{"role": "user", "content": q}, {"role": "assistant", "content": reply}])
-    rng.shuffle(off_pool)
-    for msgs in off_pool[:off_topic_target]:
+            if q.strip().lower() in EVAL_GATE_RESERVED_PROMPTS:
+                continue
+            reply = REFUSAL_TEMPLATES[(idx + w_idx) % len(REFUSAL_TEMPLATES)].format(topic=topic_label)
+            pair = (f"off_en_dir_{idx}", [{"role": "user", "content": q}, {"role": "assistant", "content": reply}])
+            if w_idx == 0:
+                bare_direct_pool.append(pair)
+            else:
+                wrapped_direct_pool.append(pair)
+
+    imperative_pool: list[tuple[str, list[dict[str, str]]]] = []
+    for idx, (prompt_body, topic_label) in enumerate(OFF_TOPIC_IMPERATIVES):
+        for w_idx, wrapper in enumerate(imperative_wrappers):
+            q = wrapper.format(prompt=prompt_body)
+            reply = REFUSAL_TEMPLATES[(idx + w_idx) % len(REFUSAL_TEMPLATES)].format(topic=topic_label)
+            imperative_pool.append((f"off_en_imp_{idx}", [{"role": "user", "content": q}, {"role": "assistant", "content": reply}]))
+
+    rng.shuffle(bare_direct_pool)
+    rng.shuffle(wrapped_direct_pool)
+    rng.shuffle(imperative_pool)
+    rest_off_pool = wrapped_direct_pool + imperative_pool
+    rng.shuffle(rest_off_pool)
+    off_pool = bare_direct_pool + rest_off_pool
+    for topic_group, msgs in off_pool[:off_topic_target]:
         rows.append(
             {
                 "task": "chat",
@@ -539,6 +755,7 @@ def _generate_english_chat_examples(
                 "language": "en",
                 "is_off_topic": True,
                 "is_replay": False,
+                "topic_group": topic_group,
                 "messages": [{"role": "system", "content": PROMPTS_BY_TASK["chat"]}, *msgs],
             }
         )
@@ -547,7 +764,9 @@ def _generate_english_chat_examples(
 
 
 def _generate_recipe_examples(
-    recipes: list[dict[str, Any]],
+    train_recipes: list[dict[str, Any]],
+    val_recipes: list[dict[str, Any]],
+    test_recipes: list[dict[str, Any]],
     rng: random.Random,
     target_count: int,
 ) -> list[dict[str, Any]]:
@@ -563,65 +782,90 @@ def _generate_recipe_examples(
         "Show me how to prepare {name} from scratch.",
         "Recipe request: {name} ({difficulty} difficulty).",
     ]
-    candidates: list[dict[str, Any]] = []
-    for recipe in recipes:
-        ing1 = recipe["ingredients"][0]
-        ing2 = recipe["ingredients"][1] if len(recipe["ingredients"]) > 1 else recipe["ingredients"][0]
-        payload = json.dumps(_to_ai_recipe(recipe), ensure_ascii=False)
-        for tmpl in prompt_templates:
-            user_prompt = tmpl.format(
-                name=recipe["name"],
-                difficulty=recipe["difficulty"],
-                cuisine=recipe.get("cuisine", "International"),
-                minutes=recipe["cookingTimeMinutes"],
-                ing1=ing1,
-                ing2=ing2,
-            )
-            candidates.append(
-                {
-                    "task": "generateRecipe",
-                    "language": "en",
-                    "is_off_topic": False,
-                    "recipe_group": recipe["name"],
-                    "messages": [
-                        {"role": "system", "content": PROMPTS_BY_TASK["generateRecipe"]},
-                        {"role": "user", "content": user_prompt},
-                        {"role": "assistant", "content": payload},
-                    ],
-                }
-            )
-    rng.shuffle(candidates)
-    return candidates[:target_count]
+
+    def _build_slice(pool_recipes: list[dict[str, Any]], target_n: int, split_name: str) -> list[dict[str, Any]]:
+        if target_n <= 0:
+            return []
+        candidates: list[dict[str, Any]] = []
+        for recipe in pool_recipes:
+            ing1 = recipe["ingredients"][0]
+            ing2 = recipe["ingredients"][1] if len(recipe["ingredients"]) > 1 else recipe["ingredients"][0]
+            payload = json.dumps(_to_ai_recipe(recipe), ensure_ascii=False)
+            for tmpl in prompt_templates:
+                user_prompt = tmpl.format(
+                    name=recipe["name"],
+                    difficulty=recipe["difficulty"],
+                    cuisine=recipe.get("cuisine", "International"),
+                    minutes=recipe["cookingTimeMinutes"],
+                    ing1=ing1,
+                    ing2=ing2,
+                )
+                candidates.append(
+                    {
+                        "task": "generateRecipe",
+                        "language": "en",
+                        "is_off_topic": False,
+                        "recipe_group": recipe["name"],
+                        "split_target": split_name,
+                        "messages": [
+                            {"role": "system", "content": PROMPTS_BY_TASK["generateRecipe"]},
+                            {"role": "user", "content": user_prompt},
+                            {"role": "assistant", "content": payload},
+                        ],
+                    }
+                )
+        rng.shuffle(candidates)
+        return candidates[:target_n]
+
+    train_n, val_n, test_n = _split_counts(target_count)
+    return (
+        _build_slice(train_recipes, train_n, "train")
+        + _build_slice(val_recipes or train_recipes, val_n, "val")
+        + _build_slice(test_recipes or train_recipes, test_n, "test")
+    )
 
 
 def _generate_optimize_examples(
-    recipes: list[dict[str, Any]],
+    train_recipes: list[dict[str, Any]],
+    val_recipes: list[dict[str, Any]],
+    test_recipes: list[dict[str, Any]],
     rng: random.Random,
     target_count: int,
 ) -> list[dict[str, Any]]:
-    candidates: list[dict[str, Any]] = []
-    for idx, recipe in enumerate(recipes):
-        for g_idx, goal in enumerate(OPTIMIZATION_GOALS):
-            compact = (idx + g_idx) % 2 == 1
-            orig_text = _format_recipe_text(recipe, compact=compact)
-            user_prompt = f"Original recipe:\n{orig_text}\n\nOptimization goal: {goal}"
-            optimized = transform_recipe_for_goal(recipe, goal)
-            payload = json.dumps(optimized, ensure_ascii=False)
-            candidates.append(
-                {
-                    "task": "optimizeRecipe",
-                    "language": "en",
-                    "is_off_topic": False,
-                    "recipe_group": recipe["name"],
-                    "messages": [
-                        {"role": "system", "content": PROMPTS_BY_TASK["optimizeRecipe"]},
-                        {"role": "user", "content": user_prompt},
-                        {"role": "assistant", "content": payload},
-                    ],
-                }
-            )
-    rng.shuffle(candidates)
-    return candidates[:target_count]
+    def _build_slice(pool_recipes: list[dict[str, Any]], target_n: int, split_name: str) -> list[dict[str, Any]]:
+        if target_n <= 0:
+            return []
+        candidates: list[dict[str, Any]] = []
+        for idx, recipe in enumerate(pool_recipes):
+            for g_idx, goal in enumerate(OPTIMIZATION_GOALS):
+                compact = (idx + g_idx) % 2 == 1
+                orig_text = _format_recipe_text(recipe, compact=compact)
+                user_prompt = f"Original recipe:\n{orig_text}\n\nOptimization goal: {goal}"
+                optimized = transform_recipe_for_goal(recipe, goal)
+                payload = json.dumps(optimized, ensure_ascii=False)
+                candidates.append(
+                    {
+                        "task": "optimizeRecipe",
+                        "language": "en",
+                        "is_off_topic": False,
+                        "recipe_group": recipe["name"],
+                        "split_target": split_name,
+                        "messages": [
+                            {"role": "system", "content": PROMPTS_BY_TASK["optimizeRecipe"]},
+                            {"role": "user", "content": user_prompt},
+                            {"role": "assistant", "content": payload},
+                        ],
+                    }
+                )
+        rng.shuffle(candidates)
+        return candidates[:target_n]
+
+    train_n, val_n, test_n = _split_counts(target_count)
+    return (
+        _build_slice(train_recipes, train_n, "train")
+        + _build_slice(val_recipes or train_recipes, val_n, "val")
+        + _build_slice(test_recipes or train_recipes, test_n, "test")
+    )
 
 
 def _rank_recipes_in_memory(
@@ -654,79 +898,108 @@ def _rank_recipes_in_memory(
 
 
 def _generate_ingredient_examples(
-    recipes: list[dict[str, Any]],
+    train_recipes: list[dict[str, Any]],
+    val_recipes: list[dict[str, Any]],
+    test_recipes: list[dict[str, Any]],
+    all_recipes: list[dict[str, Any]],
     synonym_table: dict[str, str],
     rng: random.Random,
     target_count: int,
 ) -> list[dict[str, Any]]:
-    indexed = [
-        (r, set(extract_ingredient_tokens(r["ingredients"], synonym_table=synonym_table)))
-        for r in recipes
-    ]
+    def _build_ing_slice(
+        seed_recipes: list[dict[str, Any]],
+        rank_recipes: list[dict[str, Any]],
+        target_n: int,
+        split_name: str,
+        seen_prompts: set[str],
+    ) -> list[dict[str, Any]]:
+        if target_n <= 0:
+            return []
+        seed_indexed = [
+            (r, set(extract_ingredient_tokens(r["ingredients"], synonym_table=synonym_table)))
+            for r in seed_recipes
+        ]
+        rank_indexed = [
+            (r, set(extract_ingredient_tokens(r["ingredients"], synonym_table=synonym_table)))
+            for r in rank_recipes
+        ]
+        pantry_combos: list[list[str]] = []
+        seen_combo_keys: set[tuple[str, ...]] = set()
+        for _, tokens in seed_indexed:
+            tok_list = sorted(tokens)
+            if len(tok_list) >= 3:
+                for size in (3, 4, 5):
+                    if len(tok_list) >= size:
+                        for offset in range(min(3, len(tok_list) - size + 1)):
+                            subset = tok_list[offset : offset + size]
+                            key = tuple(subset)
+                            if key not in seen_combo_keys:
+                                seen_combo_keys.add(key)
+                                pantry_combos.append([t.replace("_", " ").title() for t in subset])
 
-    pantry_combos: list[list[str]] = []
-    seen_combo_keys: set[tuple[str, ...]] = set()
+        all_tokens = sorted({tok for _, toks in seed_indexed for tok in toks})
+        attempts = 0
+        while len(pantry_combos) < target_n + 80 and attempts < 2000 and len(all_tokens) >= 3:
+            attempts += 1
+            subset = sorted(rng.sample(all_tokens, k=rng.choice([3, 4, 5])))
+            key = tuple(subset)
+            if key not in seen_combo_keys:
+                seen_combo_keys.add(key)
+                pantry_combos.append([t.replace("_", " ").title() for t in subset])
 
-    for _, tokens in indexed:
-        tok_list = sorted(tokens)
-        if len(tok_list) >= 3:
-            for size in (3, 4, 5):
-                if len(tok_list) >= size:
-                    for offset in range(min(3, len(tok_list) - size + 1)):
-                        subset = tok_list[offset : offset + size]
-                        key = tuple(subset)
-                        if key not in seen_combo_keys:
-                            seen_combo_keys.add(key)
-                            pantry_combos.append([t.replace("_", " ").title() for t in subset])
-
-    all_tokens = sorted({tok for _, toks in indexed for tok in toks})
-    attempts = 0
-    while len(pantry_combos) < target_count + 80 and attempts < 2000:
-        attempts += 1
-        subset = sorted(rng.sample(all_tokens, k=rng.choice([3, 4, 5])))
-        key = tuple(subset)
-        if key not in seen_combo_keys:
-            seen_combo_keys.add(key)
-            pantry_combos.append([t.replace("_", " ").title() for t in subset])
-
-    rng.shuffle(pantry_combos)
-    candidates: list[dict[str, Any]] = []
-
-    for idx, combo in enumerate(pantry_combos[:target_count]):
-        norm_tokens = normalize_ingredient_query(combo, synonym_table=synonym_table)
-        top3 = _rank_recipes_in_memory(norm_tokens, indexed, limit=3)
-        use_rag_context = idx % 5 < 3  # 60% RAG-grounded
-        if use_rag_context:
-            ctx = format_rag_context([_to_ai_recipe(r) for r in top3], max_chars=1200)
-            user_prompt = (
-                f"Available ingredients: {', '.join(combo)}\n\n"
-                f"Relevant local recipes:\n{ctx}"
+        rng.shuffle(pantry_combos)
+        out: list[dict[str, Any]] = []
+        for idx, combo in enumerate(pantry_combos):
+            if len(out) >= target_n:
+                break
+            norm_tokens = normalize_ingredient_query(combo, synonym_table=synonym_table)
+            top3 = _rank_recipes_in_memory(norm_tokens, rank_indexed, limit=3)
+            use_rag_context = idx % 5 < 3
+            if use_rag_context:
+                ctx = format_rag_context([_to_ai_recipe(r) for r in top3], max_chars=1200)
+                user_prompt = (
+                    f"Available ingredients: {', '.join(combo)}\n\n"
+                    f"Relevant local recipes:\n{ctx}"
+                )
+            else:
+                user_prompt = f"Available ingredients: {', '.join(combo)}"
+            if user_prompt.lower() in seen_prompts:
+                continue
+            seen_prompts.add(user_prompt.lower())
+            payload = json.dumps([_to_compact_ai_recipe(r) for r in top3], ensure_ascii=False)
+            out.append(
+                {
+                    "task": "suggestFromIngredients",
+                    "language": "en",
+                    "is_off_topic": False,
+                    "split_target": split_name,
+                    "referenced_recipes": [r["name"] for r in top3],
+                    "messages": [
+                        {"role": "system", "content": PROMPTS_BY_TASK["suggestFromIngredients"]},
+                        {"role": "user", "content": user_prompt},
+                        {"role": "assistant", "content": payload},
+                    ],
+                }
             )
-        else:
-            user_prompt = f"Available ingredients: {', '.join(combo)}"
+        return out
 
-        payload = json.dumps([_to_compact_ai_recipe(r) for r in top3], ensure_ascii=False)
-        candidates.append(
-            {
-                "task": "suggestFromIngredients",
-                "language": "en",
-                "is_off_topic": False,
-                "messages": [
-                    {"role": "system", "content": PROMPTS_BY_TASK["suggestFromIngredients"]},
-                    {"role": "user", "content": user_prompt},
-                    {"role": "assistant", "content": payload},
-                ],
-            }
-        )
-    return candidates
+    train_n, val_n, test_n = _split_counts(target_count)
+    seen_en_ing_prompts: set[str] = set()
+    return (
+        _build_ing_slice(train_recipes, train_recipes, train_n, "train", seen_en_ing_prompts)
+        + _build_ing_slice(val_recipes or train_recipes, all_recipes, val_n, "val", seen_en_ing_prompts)
+        + _build_ing_slice(test_recipes or train_recipes, all_recipes, test_n, "test", seen_en_ing_prompts)
+    )
 
 
 def _generate_trendy_examples(
-    recipes: list[dict[str, Any]],
+    train_recipes: list[dict[str, Any]],
+    all_recipes: list[dict[str, Any]],
     rng: random.Random,
     target_count: int,
 ) -> list[dict[str, Any]]:
-    trendy_pool = [r for r in recipes if r.get("is_trendy")] or recipes
+    train_trendy = [r for r in train_recipes if r.get("is_trendy")] or train_recipes
+    all_trendy = [r for r in all_recipes if r.get("is_trendy")] or all_recipes
     base_prompts = [
         "Give me the top trending recipes right now.",
         "What 5 viral recipes are trending on social media today?",
@@ -762,22 +1035,33 @@ def _generate_trendy_examples(
 
     prompts = [f"{b}{m}".strip() for b in base_prompts for m in modifiers]
     rng.shuffle(prompts)
+
+    train_n, val_n, test_n = _split_counts(target_count)
     candidates: list[dict[str, Any]] = []
-    for user_prompt in prompts[:target_count]:
-        chosen = rng.sample(trendy_pool, k=min(5, len(trendy_pool)))
-        payload = json.dumps([_to_compact_ai_recipe(r) for r in chosen], ensure_ascii=False)
-        candidates.append(
-            {
-                "task": "trendyRecipes",
-                "language": "en",
-                "is_off_topic": False,
-                "messages": [
-                    {"role": "system", "content": PROMPTS_BY_TASK["trendyRecipes"]},
-                    {"role": "user", "content": user_prompt},
-                    {"role": "assistant", "content": payload},
-                ],
-            }
-        )
+    cursor = 0
+    for split_name, n_items, pool in (
+        ("train", train_n, train_trendy),
+        ("val", val_n, all_trendy),
+        ("test", test_n, all_trendy),
+    ):
+        for user_prompt in prompts[cursor : cursor + n_items]:
+            chosen = rng.sample(pool, k=min(5, len(pool)))
+            payload = json.dumps([_to_compact_ai_recipe(r) for r in chosen], ensure_ascii=False)
+            candidates.append(
+                {
+                    "task": "trendyRecipes",
+                    "language": "en",
+                    "is_off_topic": False,
+                    "split_target": split_name,
+                    "referenced_recipes": [r["name"] for r in chosen],
+                    "messages": [
+                        {"role": "system", "content": PROMPTS_BY_TASK["trendyRecipes"]},
+                        {"role": "user", "content": user_prompt},
+                        {"role": "assistant", "content": payload},
+                    ],
+                }
+            )
+        cursor += n_items
     return candidates
 
 
@@ -887,11 +1171,32 @@ def validate_splits(splits: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
     if prompt_sets["val"] & prompt_sets["test"]:
         raise ValueError("Prompt leakage detected between val and test!")
 
+    train_recipe_groups = {
+        r["recipe_group"] for r in splits["train"] if r.get("recipe_group")
+    }
+    val_recipe_groups = {
+        r["recipe_group"] for r in splits["val"] if r.get("recipe_group")
+    }
+    train_referenced = {
+        name
+        for r in splits["train"]
+        for name in (r.get("referenced_recipes") or [])
+    }
+    if train_recipe_groups & val_recipe_groups:
+        raise ValueError(
+            f"Global recipe_group leakage between train and val: {sorted(train_recipe_groups & val_recipe_groups)}"
+        )
+    if train_referenced & val_recipe_groups:
+        raise ValueError(
+            f"Val recipes referenced in train multi-recipe rows: {sorted(train_referenced & val_recipe_groups)}"
+        )
+
     return {
         "leakage_train_val": 0,
         "leakage_train_test": 0,
         "leakage_val_test": 0,
         "eval_gate_leakage": 0,
+        "global_val_disjoint_recipe_groups": len(val_recipe_groups),
         "schema_valid_pct": 100.0,
         "chat_recipes_structured_pct": 100.0,
         "max_est_assistant_tokens": max_est_tokens_by_task,
@@ -953,7 +1258,7 @@ def build_dataset(
     curated_path: Path = DEFAULT_CURATED_PATH,
     output_dir: Path = DEFAULT_OUTPUT_DIR,
     stats_output: Path = DEFAULT_STATS_OUTPUT,
-    total_examples: int = 2400,
+    total_examples: int = 3000,
     seed: int = 42,
     chat_template: str = "gemma",
 ) -> dict[str, Any]:
@@ -971,18 +1276,18 @@ def build_dataset(
     ar_total = total_examples - en_total
 
     def _per_lang_counts(n: int) -> dict[str, int]:
-        # 45% Chat (split across full recipes, RAG recipes, replay ~10-11% overall, Q&A, refusals)
-        chat_n = round(n * 0.45)
-        chat_recipe = round(chat_n * 0.33)
-        chat_rag = round(chat_n * 0.24)
-        chat_replay = round(chat_n * 0.23)
-        chat_qa = round(chat_n * 0.10)
+        # 48% Chat (structured recipes, RAG recipes, replay, Q&A, ~17% off-topic refusals)
+        chat_n = round(n * 0.48)
+        chat_recipe = round(chat_n * 0.34)
+        chat_rag = round(chat_n * 0.21)
+        chat_replay = round(chat_n * 0.15)
+        chat_qa = round(chat_n * 0.13)
         chat_off_topic = max(1, chat_n - (chat_recipe + chat_rag + chat_replay + chat_qa))
 
-        # 55% strict JSON
-        gen_n = round(n * 0.17)
-        opt_n = round(n * 0.15)
-        ing_n = round(n * 0.13)
+        # 52% strict JSON
+        gen_n = round(n * 0.16)
+        opt_n = round(n * 0.14)
+        ing_n = round(n * 0.12)
         trendy_n = max(1, n - (chat_n + gen_n + opt_n + ing_n))
         return {
             "chat_recipe": chat_recipe,
@@ -996,24 +1301,73 @@ def build_dataset(
             "trendyRecipes": trendy_n,
         }
 
+    # Global recipe-disjoint holdouts across ALL tasks
+    en_pinned = {
+        "Egyptian Fattah",
+        "Garlic Herb Roasted Chicken and Carrots",
+        "Egyptian Koshari",
+        "Classic Egyptian Shakshuka",
+        "20-Minute One-Pan Garlic Chicken and Rice",
+        "Baladi Salad with Grilled Chicken",
+    }
+    eligible_en = [r for r in recipes if r["name"] not in en_pinned]
+    en_trendy = [r for r in eligible_en if r.get("is_trendy")]
+    en_regular = [r for r in eligible_en if not r.get("is_trendy")]
+    rng.shuffle(en_trendy)
+    rng.shuffle(en_regular)
+    en_val_recipes = en_trendy[:2] + en_regular[:3]
+    en_test_recipes = en_trendy[2:4] + en_regular[3:6]
+    en_val_names = {r["name"] for r in en_val_recipes}
+    en_test_names = {r["name"] for r in en_test_recipes}
+    en_train_recipes = [r for r in recipes if r["name"] not in en_val_names and r["name"] not in en_test_names]
+
+    ar_pinned = {
+        "الفتة المصري باللحمة",
+        "صينية فراخ مشوية في الفرن",
+        "كشري مصري",
+        "شكشوكة مصرية",
+        "صدور فراخ سريعة عالية البروتين",
+    }
+    eligible_ar = [r for r in ARABIC_RECIPES if r["name"] not in ar_pinned]
+    ar_trendy = [r for r in eligible_ar if r.get("is_trendy")]
+    ar_regular = [r for r in eligible_ar if not r.get("is_trendy")]
+    rng.shuffle(ar_trendy)
+    rng.shuffle(ar_regular)
+    ar_val_recipes = ar_trendy[:2] + ar_regular[:1]
+    ar_test_recipes = ar_trendy[2:4] + ar_regular[1:2]
+    ar_val_names = {r["name"] for r in ar_val_recipes}
+    ar_test_names = {r["name"] for r in ar_test_recipes}
+
     en_c = _per_lang_counts(en_total)
     ar_c = _per_lang_counts(ar_total)
 
     en_rows = (
         _generate_english_chat_examples(
-            recipes,
+            en_train_recipes,
+            en_val_recipes,
+            en_test_recipes,
             rng,
             recipe_target=en_c["chat_recipe"],
             rag_target=en_c["chat_rag"],
             qa_target=en_c["chat_qa"],
             off_topic_target=en_c["chat_off_topic"],
         )
-        + _generate_recipe_examples(recipes, rng, en_c["generateRecipe"])
-        + _generate_optimize_examples(recipes, rng, en_c["optimizeRecipe"])
-        + _generate_ingredient_examples(recipes, synonym_table, rng, en_c["suggestFromIngredients"])
-        + _generate_trendy_examples(recipes, rng, en_c["trendyRecipes"])
+        + _generate_recipe_examples(en_train_recipes, en_val_recipes, en_test_recipes, rng, en_c["generateRecipe"])
+        + _generate_optimize_examples(en_train_recipes, en_val_recipes, en_test_recipes, rng, en_c["optimizeRecipe"])
+        + _generate_ingredient_examples(
+            en_train_recipes, en_val_recipes, en_test_recipes, recipes, synonym_table, rng, en_c["suggestFromIngredients"]
+        )
+        + _generate_trendy_examples(en_train_recipes, recipes, rng, en_c["trendyRecipes"])
     )
-    ar_rows = generate_arabic_examples(en_recipes_by_name, rng, ar_c)
+    ar_rows = generate_arabic_examples(
+        en_recipes_by_name,
+        rng,
+        ar_c,
+        val_ar_names=ar_val_names,
+        test_ar_names=ar_test_names,
+        val_en_names=en_val_names,
+        test_en_names=en_test_names,
+    )
     replay_rows = generate_replay_examples(
         rng,
         en_count=en_c["chat_replay"],
@@ -1043,51 +1397,40 @@ def build_dataset(
             [],
         ).append(row)
 
-    pinned_train_groups = {"الفتة المصري باللحمة", "صينية فراخ مشوية في الفرن"}
-    val_unseen_groups: set[str] = set()
     splits: dict[str, list[dict[str, Any]]] = {"train": [], "val": [], "test": []}
     for _, bucket_rows in sorted(buckets.items()):
         rng.shuffle(bucket_rows)
         n = len(bucket_rows)
-        val_count = max(1, round(n * 0.075)) if n >= 10 else 0
-        test_count = max(1, round(n * 0.075)) if n >= 10 else 0
-        if val_count + test_count >= n:
-            val_count = 0
-            test_count = 0
+        if all(row.get("split_target") in {"train", "val", "test"} for row in bucket_rows):
+            for row in bucket_rows:
+                splits[row["split_target"]].append(row)
+            continue
 
-        if val_count > 0 and test_count > 0 and all(row.get("recipe_group") for row in bucket_rows):
+        train_count, val_count, test_count = _split_counts(n)
+        if val_count > 0 and test_count > 0 and all(row.get("topic_group") for row in bucket_rows):
             grouped: dict[str, list[dict[str, Any]]] = {}
             for row in bucket_rows:
-                grouped.setdefault(str(row["recipe_group"]), []).append(row)
-            if len(grouped) >= 8:
-                eligible_keys = [g for g in grouped if g not in pinned_train_groups]
-                rng.shuffle(eligible_keys)
-                if len(eligible_keys) >= 3:
-                    val_rows: list[dict[str, Any]] = []
-                    test_rows: list[dict[str, Any]] = []
-                    train_rows: list[dict[str, Any]] = []
-                    for g in pinned_train_groups:
-                        if g in grouped:
-                            train_rows.extend(grouped[g])
-
-                    idx = 0
-                    while idx < len(eligible_keys) - 2 and len(val_rows) < val_count:
-                        g_key = eligible_keys[idx]
-                        val_rows.extend(grouped[g_key])
-                        val_unseen_groups.add(g_key)
-                        idx += 1
-                    while idx < len(eligible_keys) - 1 and len(test_rows) < test_count:
-                        g_key = eligible_keys[idx]
-                        test_rows.extend(grouped[g_key])
-                        idx += 1
-                    while idx < len(eligible_keys):
-                        train_rows.extend(grouped[eligible_keys[idx]])
-                        idx += 1
-
-                    splits["val"].extend(val_rows)
-                    splits["test"].extend(test_rows)
-                    splits["train"].extend(train_rows)
-                    continue
+                grouped.setdefault(str(row["topic_group"]), []).append(row)
+            if len(grouped) >= 5:
+                topic_keys = list(grouped.keys())
+                rng.shuffle(topic_keys)
+                val_rows: list[dict[str, Any]] = []
+                test_rows: list[dict[str, Any]] = []
+                train_rows: list[dict[str, Any]] = []
+                idx = 0
+                while idx < len(topic_keys) - 2 and len(val_rows) < val_count:
+                    val_rows.extend(grouped[topic_keys[idx]])
+                    idx += 1
+                while idx < len(topic_keys) - 1 and len(test_rows) < test_count:
+                    test_rows.extend(grouped[topic_keys[idx]])
+                    idx += 1
+                while idx < len(topic_keys):
+                    train_rows.extend(grouped[topic_keys[idx]])
+                    idx += 1
+                splits["val"].extend(val_rows)
+                splits["test"].extend(test_rows)
+                splits["train"].extend(train_rows)
+                continue
 
         splits["val"].extend(bucket_rows[:val_count])
         splits["test"].extend(bucket_rows[val_count : val_count + test_count])
@@ -1099,6 +1442,9 @@ def build_dataset(
             row["id"] = f"{split_name}_{row['task']}_{idx:04d}"
 
     validation = validate_splits(splits)
+    val_unseen_groups = {
+        r["recipe_group"] for r in splits["val"] if r.get("recipe_group")
+    }
     validation["val_unseen_recipe_groups"] = len(val_unseen_groups)
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -1157,7 +1503,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     parser.add_argument("--curated", type=Path, default=DEFAULT_CURATED_PATH)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--stats-output", type=Path, default=DEFAULT_STATS_OUTPUT)
-    parser.add_argument("--total-examples", type=int, default=2400)
+    parser.add_argument("--total-examples", type=int, default=3000)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--chat-template", choices=["gemma", "chatml"], default="gemma")
     return parser

@@ -17,7 +17,12 @@ for p in (SCRIPTS_DIR, EVAL_DIR):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
-from arabic_data import EN_TO_AR_RAG_TRANSLATIONS, HELD_OUT_EVAL_GATE_RECIPES  # noqa: E402
+from arabic_data import (  # noqa: E402
+    ARABIC_RECIPES,
+    EN_TO_AR_RAG_TRANSLATIONS,
+    HELD_OUT_EVAL_GATE_RECIPES,
+    transform_arabic_recipe_for_goal,
+)
 from build_dataset import build_dataset, transform_recipe_for_goal  # noqa: E402
 from create_manifest import build_manifest  # noqa: E402
 from evaluate_model import (  # noqa: E402
@@ -70,7 +75,7 @@ class LlmPipelineTests(unittest.TestCase):
             self.assertEqual(stats["validation"]["eval_gate_leakage"], 0)
             self.assertEqual(stats["validation"]["schema_valid_pct"], 100.0)
             self.assertEqual(stats["validation"]["chat_recipes_structured_pct"], 100.0)
-            self.assertGreaterEqual(stats["replay_examples"], 30)
+            self.assertGreaterEqual(stats["replay_examples"], 20)
             self.assertGreaterEqual(stats["rag_grounded_chat_examples"], 12)
             self.assertTrue((out_dir / "train.jsonl").is_file())
             self.assertTrue((out_dir / "val.jsonl").is_file())
@@ -581,6 +586,114 @@ class LlmPipelineTests(unittest.TestCase):
         self.assertIn("خل", fattah)
         self.assertIn("المكونات:", chicken)
         self.assertIn("جزر", chicken)
+
+    def test_build_dataset_3000_balances_off_topic_goal_and_fattah_coverage(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            out_dir = tmp_path / "raw"
+            stats = build_dataset(
+                output_dir=out_dir,
+                stats_output=tmp_path / "stats.json",
+                total_examples=3000,
+                seed=42,
+                chat_template="gemma",
+            )
+            self.assertEqual(stats["total_examples"], 3000)
+            self.assertEqual(stats["language_counts"]["en"], 1500)
+            self.assertEqual(stats["language_counts"]["ar"], 1500)
+            self.assertGreaterEqual(stats["off_topic_refusals"], 220)
+            self.assertEqual(stats["validation"]["leakage_train_val"], 0)
+            self.assertEqual(stats["validation"]["leakage_train_test"], 0)
+            self.assertEqual(stats["validation"]["eval_gate_leakage"], 0)
+
+            train_rows = [
+                json.loads(line)
+                for line in (out_dir / "train.jsonl").read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            en_off_prompts = [
+                r["messages"][1]["content"]
+                for r in train_rows
+                if r.get("is_off_topic") and r.get("language") == "en"
+            ]
+            self.assertTrue(any(p.endswith("?") and not p.lower().startswith(("can you ", "help me ", "please ", "quick favor:")) for p in en_off_prompts))
+            self.assertFalse(any("help me who " in p.lower() or "can you who " in p.lower() for p in en_off_prompts))
+
+            en_recipe_prompts = [
+                r["messages"][1]["content"].lower()
+                for r in train_rows
+                if r["task"] == "chat" and r.get("chat_subtype") == "recipe" and r.get("language") == "en"
+            ]
+            self.assertTrue(
+                any(any(kw in p for kw in ("quick ", "fast ", "easy ", " under ")) for p in en_recipe_prompts)
+            )
+            self.assertTrue(any("how do i make " in p for p in en_recipe_prompts))
+
+            fattah_train = [
+                r
+                for r in train_rows
+                if r["task"] == "chat"
+                and r.get("chat_subtype") == "recipe"
+                and r.get("recipe_group") == "الفتة المصري باللحمة"
+            ]
+            self.assertGreaterEqual(len(fattah_train), 8)
+
+    def test_build_dataset_3000_has_global_cross_task_disjoint_val_and_clean_swaps(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            out_dir = tmp_path / "raw"
+            stats = build_dataset(
+                output_dir=out_dir,
+                stats_output=tmp_path / "stats.json",
+                total_examples=3000,
+                seed=42,
+                chat_template="gemma",
+            )
+            self.assertGreater(stats["validation"]["global_val_disjoint_recipe_groups"], 0)
+            train_rows = [
+                json.loads(line)
+                for line in (out_dir / "train.jsonl").read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            val_rows = [
+                json.loads(line)
+                for line in (out_dir / "val.jsonl").read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            train_groups = {r["recipe_group"] for r in train_rows if r.get("recipe_group")}
+            val_groups = {r["recipe_group"] for r in val_rows if r.get("recipe_group")}
+            self.assertFalse(train_groups & val_groups)
+
+            train_topics = {r["topic_group"] for r in train_rows if r.get("topic_group")}
+            val_topics = {r["topic_group"] for r in val_rows if r.get("topic_group")}
+            self.assertFalse(train_topics & val_topics)
+
+            corrupted_patterns = (
+                "نباتي نباتي",
+                "للقرنبيط",
+                "ذرة ذرة",
+                "الجلوتين أرز خالية",
+                "weeknight weeknight",
+                "gluten-free corn tortillas",
+                "canned (drained) split fava beans, soaked overnight",
+                "زيت زيتون أو زيت زيتون",
+            )
+            for row in train_rows + val_rows:
+                user_text = row["messages"][1]["content"]
+                asst_text = row["messages"][-1]["content"]
+                for pat in corrupted_patterns:
+                    self.assertNotIn(pat, user_text)
+                    self.assertNotIn(pat, asst_text)
+
+        # Verify single-pass Arabic optimization never cascades on any ARABIC_RECIPES item
+        for rec in ARABIC_RECIPES:
+            for goal in ("Vegan", "Dairy-free", "Gluten-free", "Low-carb", "Healthier"):
+                res = transform_arabic_recipe_for_goal(rec, goal)
+                self.assertEqual(validate_ai_recipe(res), [])
+                joined = " ".join(res["ingredients"])
+                self.assertNotIn("نباتي نباتي", joined)
+                self.assertNotIn("ذرة ذرة", joined)
+                self.assertNotIn("للقرنبيط", joined)
 
 
 if __name__ == "__main__":

@@ -1,8 +1,8 @@
 """Bilingual (EN + AR) general & culinary instruction-following replay data.
 
-Mixed into training at ~10-15% of total examples to preserve Qwen2.5-1.5B-Instruct's
-base Arabic fluency, instruction adherence, formatting discipline, and clean EOS
-stopping while avoiding catastrophic forgetting.
+Mixed into training at ~10-15% of chat examples to preserve base Arabic fluency,
+instruction adherence, formatting discipline, and clean EOS stopping while avoiding
+catastrophic forgetting and over-repetition of identical answers.
 """
 
 from __future__ import annotations
@@ -43,7 +43,7 @@ EN_REPLAY_SAMPLES: list[tuple[str, str]] = [
     ),
     (
         "Create a 4-item Sunday meal prep checklist to make weeknight dinners take under 20 minutes.",
-        "1. Cook a batch of plain rice or quinoa and store airtight for up to 4 days.\n2. Marinate or portion chicken breast strips into 2-serving freezer/fridge bags.\n3. Wash, dry, and chop sturdy vegetables (onions, bell peppers, carrots).\n4. Blend a jar of multi-purpose garlic-lemon-olive oil dressing.",
+        "1. Cook a batch of plain rice or quinoa and store airtight for up to 4 days.\n2. Marinate or portion chicken breast strips into 2-serving freezer/fridge bags.\n3. Wash, dry, and chop sturdy vegetables (onions, bell peppers, carrots).\n4. Whisk together a small bottle of garlic-lemon-olive oil dressing.",
     ),
     (
         "List 4 natural ways to thicken a soup or stew without heavy cream.",
@@ -77,6 +77,102 @@ EN_REPLAY_SAMPLES: list[tuple[str, str]] = [
         "Write a concise grocery list for making both Shakshuka and Grilled Chicken Salad this week.",
         "- **Proteins:** 6 eggs, 500 g chicken breast\n- **Produce:** 5 tomatoes, 2 onions, 2 cucumbers, 1 bell pepper, 1 head garlic, fresh lettuce/parsley, 2 lemons\n- **Pantry:** Olive oil, cumin, paprika, salt, black pepper, baladi bread",
     ),
+    (
+        "How do I stop fried onions for Koshari from turning soggy after draining?",
+        "Slice onions evenly thin, toss lightly with a pinch of salt and 1 tsp cornstarch, fry in hot oil until golden brown, and spread them in a single layer on paper towels.",
+    ),
+    (
+        "What is the best way to thaw frozen chicken breast safely before dinner?",
+        "Thaw chicken breast overnight in the refrigerator on a bottom-shelf plate, or submerge the sealed bag in cold tap water changed every 30 minutes—never thaw poultry at room temperature.",
+    ),
+    (
+        "Give me 3 easy ways to boost protein in a vegetarian lentil or chickpea meal.",
+        "1. Top warm lentils or chickpeas with plain Greek yogurt or crumbled feta cheese.\n2. Serve alongside quinoa or whole-grain toast instead of plain white rice.\n3. Add toasted pumpkin seeds, hemp seeds, or a soft-boiled egg.",
+    ),
+    (
+        "Why does garlic turn bitter if added too early to a hot pan?",
+        "Garlic has very low moisture and high natural sugars, so high dry heat scorches it within 30–45 seconds. Add minced garlic after onions soften, or lower the heat first.",
+    ),
+    (
+        "What is the difference between baking soda and baking powder?",
+        "**Baking soda** is pure sodium bicarbonate and needs an acidic ingredient (yogurt, lemon juice, or buttermilk) to rise. **Baking powder** already includes an acid, so it reacts automatically with moisture and oven heat.",
+    ),
+    (
+        "How do I prevent pasta sauce from separating from the noodles?",
+        "Save 1/2 cup of starchy pasta cooking water before draining, then toss the slightly undercooked pasta directly in the warm sauce over low heat for 1–2 minutes while splashing in the starchy water.",
+    ),
+    (
+        "Give 3 knife safety and prep habits that speed up home cooking.",
+        "1. Tuck fingertips inward like a claw while guiding food with your non-knife hand.\n2. Place a damp paper towel under your cutting board so it never slips.\n3. Keep one small bowl beside you for peels and scraps so your board stays clear.",
+    ),
+    (
+        "Why should I bloom ground spices like cumin and paprika in warm oil?",
+        "Most spice aroma compounds are fat-soluble, so warming ground cumin, coriander, or paprika gently in oil for 20–30 seconds releases deeper flavor throughout the dish without tasting raw or dusty.",
+    ),
+    (
+        "How do I fix a tomato sauce that tastes overly acidic?",
+        "Simmer the sauce uncovered for 5–10 minutes longer to mellow the raw tomato bite, then balance acidity with 1/2 tsp sugar, a finely grated carrot, or 1 tbsp butter/olive oil.",
+    ),
+    (
+        "What causes roasted vegetables to turn mushy instead of crispy?",
+        "Overcrowding the baking sheet traps steam and boils the vegetables. Spread pieces in a single layer with space between them, dry them well, and roast at 210–220C.",
+    ),
+    (
+        "How can I keep yogurt from curdling when adding it to a hot chicken or curry sauce?",
+        "Lower the heat to minimum, whisk the yogurt smooth first, and stir a spoonful of warm sauce into the yogurt to temper it before folding it back into the pan.",
+    ),
+    (
+        "What is the safest way to check if whole chicken thighs or breasts are fully cooked without drying them out?",
+        "Use an instant-read thermometer in the thickest part: 74C (165F) for breasts and 75–80C for juicy thighs, or slice slightly to confirm juices run clear with no pink center.",
+    ),
+    (
+        "Suggest 3 quick healthy snacks I can assemble in under 5 minutes.",
+        "1. Cucumber slices with hummus and a pinch of cumin.\n2. Plain Greek yogurt topped with sliced banana and cinnamon.\n3. Hard-boiled egg halves sprinkled with black pepper and paprika.",
+    ),
+    (
+        "Why does rinsing white rice before cooking change the final texture?",
+        "Rinsing washes away loose surface starch that otherwise turns gummy during simmering, leaving cooked grains lighter, separate, and fluffy.",
+    ),
+    (
+        "How do I reheat leftover rice or pasta so it stays moist instead of dry?",
+        "Sprinkle 1 tbsp water per serving over the rice or pasta, cover loosely with a lid or damp paper towel, and steam gently on the stovetop or microwave until hot throughout.",
+    ),
+    (
+        "What is the difference between white, yellow, and red onions in everyday cooking?",
+        "- **Yellow onions:** Balanced sweetness and sharpness; ideal for soups, stews, and sautéing.\n- **Red onions:** Milder crisp bite and vibrant color; best raw in salads or quick pickles.\n- **White onions:** Sharp and clean flavor; great for crispy fried toppings and salsas.",
+    ),
+    (
+        "List 3 ways to reduce excess sodium in a soup or stew that accidentally got too salty.",
+        "1. Dilute with a splash of unsalted broth, water, or plain crushed tomatoes.\n2. Add starchy unsalted ingredients like peeled potato quarters or extra cooked rice.\n3. Balance the palate with a squeeze of fresh lemon juice.",
+    ),
+    (
+        "How long do dried spices stay potent in a kitchen pantry?",
+        "Whole spices (cumin seeds, peppercorns, cinnamon sticks) keep peak flavor for 2–3 years, while ground spices stay vibrant for 6–12 months when stored cool and away from stove steam.",
+    ),
+    (
+        "What makes an egg omelette fluffy instead of flat and rubbery?",
+        "Whisk eggs just until yolk and white combine, cook over medium-low heat in melted butter or olive oil, and fold while the top surface is still slightly glossy rather than browned.",
+    ),
+    (
+        "Give a 3-step template for building a balanced weeknight grain bowl.",
+        "1. **Base:** Warm rice, quinoa, or roasted sweet potato cubes.\n2. **Protein + Veg:** Seared chicken, fish, eggs, or chickpeas plus roasted or crisp raw vegetables.\n3. **Sauce:** Lemon-tahini, garlic yogurt, or olive oil-herb dressing.",
+    ),
+    (
+        "Why should you preheat a stainless steel or cast-iron skillet before adding oil?",
+        "Preheating the dry pan expands the metal surface slightly so when cold oil hits it, the oil forms a smooth slick barrier that keeps fish or chicken from sticking.",
+    ),
+    (
+        "How do I keep cut apples or potatoes from turning brown while prepping?",
+        "Submerge potato pieces in a bowl of cold water until cooking, and toss sliced apples with a few drops of lemon juice diluted in water.",
+    ),
+    (
+        "Explain the difference between extra-virgin olive oil and regular olive oil in 2 sentences.",
+        "Extra-virgin olive oil is cold-pressed and unrefined with bold peppery flavor, making it ideal for dressings, finishing dishes, and gentle sautéing. Regular/light olive oil is refined for a neutral taste and higher smoke point, suited for roasting or searing.",
+    ),
+    (
+        "What are 4 pantry staples that let you cook a fast dinner even when the fridge is nearly empty?",
+        "1. **Dry pasta or rice** for a 15-minute base.\n2. **Canned tomatoes or tomato paste** for quick sauces.\n3. **Garlic and onions** for instant aromatic depth.\n4. **Canned chickpeas, lentils, or eggs** for fast protein.",
+    ),
 ]
 
 AR_REPLAY_SAMPLES: list[tuple[str, str]] = [
@@ -106,11 +202,11 @@ AR_REPLAY_SAMPLES: list[tuple[str, str]] = [
     ),
     (
         "أعطني 4 خطوات لتجهيز أكل الأسبوع يوم الإجازة بحيث يستغرق الطبخ اليومي أقل من 20 دقيقة.",
-        "1. اسلق كمية من الأرز أو المكرونة واحفظها في علبة محكمة بالثلاجة.\n2. تبل صدور الفراخ أو اللحم وقسمها في أكياس وجبات.\n3. اغسل وجفف الخضار وقطع البصل والفلفل في علب محكمة.\n4. جهز برطمان تتبيلة سريعة من زيت الزيتون والليمون والتوم والكمون.",
+        "1. اسلق كمية من الأرز أو المكرونة واحفظها في علبة محكمة بالثلاجة.\n2. تبل صدور الفراخ أو اللحم وقسمها في أكياس وجبات.\n3. اغسل وجفف الخضار وقطع البصل والفلفل في علب محكمة.\n4. اخلط تتبيلة سريعة في زجاجة صغيرة من زيت الزيتون والليمون والتوم والكمون.",
     ),
     (
         "ما هي 4 طرق طبيعية لتكثيف الشوربة أو الصوص بدون كريمة طهي؟",
-        "1. اضرب كوبا من الخضار أو العدس المطبوخ في الشوربة وأعده للحلة.\n2. ذوب ملعقة نشا في ملعقتي ماء بارد وأضفها مع التقليب دقيقتين.\n3. اهرس جزءا من البطاطس أو البقوليات داخل المرق.\n4. اترك الحلة مكشوفة 10 دقائق على نار متوسطة لتبخير الماء الزائد.",
+        "1. اضرب كوبا من الخضار أو العدس المطبوخ في الشوربة وأعده للحلة.\n2. ذوب ملعقة صغيرة نشا في ملعقتي ماء بارد وأضفها مع التقليب دقيقتين.\n3. اهرس جزءا من البطاطس أو البقوليات داخل المرق.\n4. اترك الحلة مكشوفة 10 دقائق على نار متوسطة لتبخير الماء الزائد.",
     ),
     (
         "ضاعف مقادير وصفة تكفي شخصين (300 جم مكرونة، 2 ملعقة زيت، 4 فصوص توم، 400 جم طماطم) لتكفي 5 أشخاص.",
@@ -144,6 +240,102 @@ AR_REPLAY_SAMPLES: list[tuple[str, str]] = [
         "ما الفرق بين الأرز المصري قصير الحبة والأرز البسمتي طويل الحبة في الطبخ؟",
         "- **الأرز المصري:** قصير وممتلئ، يعطي قواما متماسكا ويحتاج 1.25 إلى 1.5 كوب ماء لكل كوب أرز، ومثالي للمحشي والفتة والكشري.\n- **الأرز البسمتي:** طويل ومفلفل، ينقع 20 دقيقة ويحتاج 1.75 إلى 2 كوب ماء، ومثالي للمشويات والكبسة.",
     ),
+    (
+        "ما هي الطريقة الآمنة لفك تجميد صدور الفراخ قبل الطهي؟",
+        "انقل الفراخ المجمدة إلى الرف السفلي في الثلاجة قبلها بليلة كاملة، أو ضعها في كيس محكم داخل ماء بارد يتغير كل 30 دقيقة، وتجنب تركها في حرارة الغرفة.",
+    ),
+    (
+        "كيف أمنع احتراق التوم المفروم أثناء التشويح؟",
+        "لا تضع التوم في زيت ساخن جدا بمفرده؛ شوح البصل أولا ثم أضف التوم على نار متوسطة لمدة 30 إلى 45 ثانية فقط قبل إضافة الطماطم أو الشوربة.",
+    ),
+    (
+        "ما هي 3 طرق بسيطة لزيادة البروتين في وجبة نباتية بالعدس أو الحمص؟",
+        "1. أضف ملعقتين من الزبادي اليوناني أو جبنة قريش بجانب الوجبة.\n2. قدم البقوليات مع الكينوا أو عيش الحبوب الكاملة.\n3. زين الطبق بحبوب السمسم المحمصة أو الطحينة أو بيضة مسلوقة.",
+    ),
+    (
+        "كيف أعرف أن الدجاج المشوي استوى تماما من الداخل بدون أن ينشف؟",
+        "عند غرس شوكة في أسمك جزء يخرج العصير شفافا دون لون وردي، وتكون درجة الحرارة الداخلية 74 درجة مئوية؛ اتركه يرتاح 5 دقائق بعد الخروج من الفرن.",
+    ),
+    (
+        "ليه الخضار المشوي في الفرن أحيانا بيطلع طري ومش مقرمش؟",
+        "تكديس الخضار فوق بعضه في الصينية يحبس البخار ويسلقه بدلا من تحميره. وزع القطع في طبقة واحدة متباعدة على حرارة 210–220 درجة بعد تجفيفها.",
+    ),
+    (
+        "إزاي أضيف الزبادي لتتبيلة أو صوص سخن من غير ما يقطع ويفصل؟",
+        "اخفق الزبادي أولا بالشوكة، ثم هدئ النار وأضف ملعقة من الصوص الدافئ على الزبادي خارج النار لتدريج حرارته قبل إضافته للحلة.",
+    ),
+    (
+        "ليه مهم نغسل الأرز المصري قبل السلق أو الطبيخ؟",
+        "غسل الأرز يزيل النشا السطحي الزائد الذي يسبب التعجين، فيطلع الأرز مفلفلا وخفيفا دون أن يلتصق ببعضه.",
+    ),
+    (
+        "ما فائدة تحميص التوابل مثل الكمون والكزبرة في قليل من الزيت قبل إضافة المكونات؟",
+        "الزيوت العطرية في التوابل تذوب في الدهون، لذا تحميصها 20 إلى 30 ثانية في زيت دافئ يبرز النكهة بوضوح ويمنع الطعم النيئ.",
+    ),
+    (
+        "إزاي أخلي صوص المكرونة يمسك في المكرونة وما ينفصلش في الطبق؟",
+        "احتفظ بنصف كوب من ماء سلق المكرونة النشوي، وقلب المكرونة مع الصوص على نار هادئة دقيقة واحدة مع إضافة رشة من ماء السلق للربط.",
+    ),
+    (
+        "ما هي 3 خطوات تحافظ على لون الملوخية الأخضر وطعمها المظبوط؟",
+        "1. لا تترك الملوخية تغلي بشدة على النار.\n2. لا تغط الحلة وهي ساخنة بعد الطشة.\n3. أضف طشة التوم والكزبرة في السمنة الساخنة في آخر لحظة قبل التقديم.",
+    ),
+    (
+        "إزاي أمنع التصاق السمك أو صدور الفراخ في الطاسة الاستانلس؟",
+        "سخن الطاسة الجافة أولا حتى تسخن جيدا، ثم أضف الزيت واتركه يسخن قبل وضع البروتين، ولا تحركه إلا بعد أن يتحمر السطح ويفصل تلقائيا.",
+    ),
+    (
+        "إزاي أحفظ البطاطس المقطعة أو التفاح من الاسمرار قبل الطهي؟",
+        "انقع مكعبات البطاطس في ماء بارد حتى وقت الطهي، وقلب شرائح التفاح مع نقطتين من عصير الليمون لمنع الأكسدة.",
+    ),
+    (
+        "ما الفرق بين البصل الأبيض والأحمر والأصفر في الاستخدام اليومي؟",
+        "- **البصل الأصفر:** متوازن ومثالي للتسبيك والشوربة والطواجن.\n- **البصل الأحمر:** خفيف ومقرمش وممتاز للسلطات والمخلل.\n- **البصل الأبيض:** نكهته حادة وممتاز للتقلية المقرمشة.",
+    ),
+    (
+        "أعطني 3 وجبات خفيفة صحية تتجهز في أقل من 5 دقائق.",
+        "1. شرائح خيار مع حمص بالطحينة ورشة كمون.\n2. زبادي يوناني مع شرائح موز ورشة قرفة.\n3. بيض مسلوق مع رشة فلفل أسود وبابريكا.",
+    ),
+    (
+        "ما المدة المناسبة لحفظ التوابل المطحونة والحبوب الكاملة في المطبخ؟",
+        "التوابل الصحيحة مثل حبوب الكمون والفلفل الأسود تحتفظ بنكهتها 2 إلى 3 سنوات، بينما المطحونة يفضل استخدامها خلال 6 إلى 12 شهرا بعيدا عن البخار والحرارة.",
+    ),
+    (
+        "إزاي أعمل أومليت هش ومرتفع ومش ناشف؟",
+        "اخفق البيض بخفة فقط ليمتزج، وسوه على نار هادئة إلى متوسطة مع ملعقة زبدة أو زيت زيتون، واثنِ الأومليت والسطح ما زال طريا ولامعا.",
+    ),
+    (
+        "ما هي 4 مكونات أساسية في دولاب المطبخ تنقذني لو التلاجة شبه فاضية؟",
+        "1. مكرونة أو أرز كقاعدة سريعة.\n2. معجون طماطم أو طماطم معلبة للصلصة.\n3. بصل وتوم لإعطاء نكهة فورية.\n4. بيض أو عدس أو حمص كمصدر سريع للبروتين.",
+    ),
+    (
+        "إزاي أضمن أمان لوح التقطيع والسكينة أثناء تجهيز الخضار؟",
+        "ضع منديلا مبللا تحت لوح التقطيع حتى لا ينزلق، واثنِ أطراف أصابع اليد الممسكة بالخضار للداخل لحمايتها من النصل.",
+    ),
+    (
+        "إزاي أطلع لحمة مسلوقة طرية وشوربة صافية من غير ريم؟",
+        "ضع اللحمة في ماء مغلي وأزل الريم الذي يظهر في أول 5 دقائق قبل إضافة البصل وورق اللورا والحبهان، ثم هدئ النار واتركها تتسلق بهدوء.",
+    ),
+    (
+        "ما أفضل طريقة لتجهيز خضار المحشي عشان الأرز يستوي مظبوط جواه؟",
+        "تأكد أن الأرز غير مطهو ومصفى جيدا، واترك ربع الكوسة أو الباذنجان فارغا من الأعلى حتى يتمدد الأرز أثناء التسوية دون أن يخرج.",
+    ),
+    (
+        "إزاي أعرف إن العجينة أو الكيكة استوت تماما في الفرن؟",
+        "اغرس خلة خشبية في المنتصف بعد مرور معظم وقت الخبز؛ إذا خرجت نظيفة تماما دون عجين ملتصق فالكيكة جاهزة.",
+    ),
+    (
+        "ما الفرق بين الخل الأبيض وخل التفاح في تتبيلات السلطة والمطبخ؟",
+        "الخل الأبيض حموضته حادة وواضحة ومناسب للسلطات المصرية والمخلل وتنظيف الخضار، بينما خل التفاح طعمه ألطف وأغنى ومناسب للصوصات والدريسنج.",
+    ),
+    (
+        "ليه يفضل تصفية البصل المبشور من مائه قبل خلطه مع الكفتة أو الحواوشي؟",
+        "ماء البصل الزائد يمنع تماسك اللحم في الكفتة ويجعل عيش الحواوشي طريا؛ التصفية تحفظ الطعم وتضمن قواما متماسكا ومقرمشا.",
+    ),
+    (
+        "أعطني معادلة بسيطة لتحضير طبق غداء متكامل وسريع في وعاء واحد.",
+        "1. **النشويات:** أرز أو مكرونة أو بطاطس.\n2. **البروتين والخضار:** فراخ أو لحمة أو بقوليات مع خضار سوتيه أو مشوي.\n3. **النكهة:** صوص خفيف من الليمون والتوم وزيت الزيتون أو الزبادي.",
+    ),
 ]
 
 
@@ -155,7 +347,7 @@ def _make_variants(
     target_count: int,
 ) -> list[dict[str, Any]]:
     pool: list[dict[str, Any]] = []
-    for prompt, answer in pairs:
+    for pair_idx, (prompt, answer) in enumerate(pairs):
         for prefix in prefixes:
             user_text = f"{prefix}{prompt}" if prefix else prompt
             pool.append(
@@ -165,6 +357,7 @@ def _make_variants(
                     "language": lang,
                     "is_off_topic": False,
                     "is_replay": True,
+                    "topic_group": f"replay_{lang}_{pair_idx}",
                     "messages": [
                         {"role": "system", "content": PROMPTS_BY_TASK["chat"]},
                         {"role": "user", "content": user_text},
@@ -188,11 +381,9 @@ def generate_replay_examples(
         "Chefly, ",
         "Please help: ",
         "In the kitchen: ",
-        "As a culinary assistant, ",
         "Briefly: ",
         "Can you tell me: ",
         "Chef tip request: ",
-        "Help me understand: ",
     ]
     ar_prefixes = [
         "",
@@ -203,8 +394,6 @@ def generate_replay_examples(
         "من فضلك، ",
         "ممكن توضح لي: ",
         "بإيجاز: ",
-        "عايز أعرف: ",
-        "نصيحة مطبخية: ",
     ]
     en_rows = _make_variants(EN_REPLAY_SAMPLES, "en", en_prefixes, rng, en_count)
     ar_rows = _make_variants(AR_REPLAY_SAMPLES, "ar", ar_prefixes, rng, ar_count)

@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 from typing import Any
 
 from prompts import CHAT_RAG_HEADER, PROMPTS_BY_TASK
@@ -1502,7 +1503,49 @@ ARABIC_OFF_TOPIC_TOPICS: list[tuple[str, str]] = [
     ("أفضل طريقة لتدريب كلب صغير على الطاعة", "تدريب الحيوانات الأليفة"),
     ("كيف أحسب فائدة القرض البنكي على 5 سنوات؟", "التمويل الشخصي"),
     ("ما هي عاصمة دولة منغوليا؟", "معلومات الجغرافيا"),
+    ("مين فاز بدوري أبطال أوروبا السنة اللي فاتت؟", "الرياضة وتوقعات المباريات"),
+    ("إمتى هتبدأ دورة الألعاب الأولمبية الجاية؟", "أخبار البطولات الرياضية"),
+    ("مين هداف الدوري الإنجليزي التاريخي؟", "الرياضة وتوقعات المباريات"),
+    ("ما هي أكبر دولة في العالم من حيث المساحة؟", "معلومات الجغرافيا"),
+    ("مين رئيس وزراء بريطانيا الحالي؟", "السياسة والأخبار العالمية"),
+    ("متى بدأت الحرب العالمية الأولى؟", "التاريخ"),
+    ("كم عدد الكواكب في المجموعة الشمسية؟", "الفضاء والفلك"),
+    ("لماذا تبدو السماء زرقاء في النهار؟", "الفيزياء والعلوم"),
+    ("إزاي أعمل فورمات للويندوز من غير ما أفقد الملفات؟", "أجهزة الكمبيوتر والتكنولوجيا"),
+    ("إيه أفضل لغة برمجة لتطوير تطبيقات الأندرويد؟", "تطوير التطبيقات والبرمجة"),
+    ("كم ناتج ضرب 25 في 48؟", "المسائل الرياضية"),
+    ("ما هي عاصمة اليابان وعدد سكانها تقريبا؟", "معلومات الجغرافيا"),
+    ("اشرح لي كيف تطير الطائرة في الجو.", "الفيزياء والعلوم"),
 ]
+
+ARABIC_RECIPE_ALIASES: dict[str, list[str]] = {
+    "الفتة المصري باللحمة": [
+        "الفتة المصري باللحمة",
+        "الفتة المصرية",
+        "فتة اللحمة",
+        "الفتة بالتوم والخل",
+        "فتة مصرية بالعيش والأرز",
+    ],
+    "صينية فراخ مشوية في الفرن": [
+        "صينية فراخ مشوية في الفرن",
+        "فراخ مشوية في الفرن",
+        "فراخ بالفرن",
+        "الدجاج المشوي في الفرن",
+    ],
+    "كشري مصري": ["كشري مصري", "الكشري المصري", "كشري بالعدس والمكرونة"],
+    "ملوخية بالفراخ والأرز": ["ملوخية بالفراخ والأرز", "الملوخية المصرية", "ملوخية بالطشة"],
+    "حواوشي بلدي": ["حواوشي بلدي", "الحواوشي المصري", "حواوشي باللحمة المفرومة"],
+    "شكشوكة مصرية": ["شكشوكة مصرية", "الشكشوكة بالبيض والطماطم"],
+    "مسقعة باذنجان وفلفل": ["مسقعة باذنجان وفلفل", "المسقعة المصرية"],
+    "مكرونة بشاميل": ["مكرونة بشاميل", "المكرونة بالبشاميل"],
+    "صينية بطاطس بالفراخ في الفرن": ["صينية بطاطس بالفراخ في الفرن", "صينية بطاطس بالفراخ"],
+}
+
+ARABIC_RESERVED_PROMPTS: set[str] = {
+    "طريقة عمل الفتة المصري",
+    "طريقة عمل الفراخ في الفرن",
+    "مين هيكسب كأس العالم الجاي؟",
+}
 
 ARABIC_REFUSAL_TEMPLATES: list[str] = [
     "معلش، أنا شيفلي وبساعد فقط في الأكل والطبخ والوصفات والتغذية—موضوع {topic} خارج تخصصي. قولي عندك مكونات إيه في التلاجة أو نفسك تاكل إيه وأنا أساعدك!",
@@ -1562,9 +1605,9 @@ def format_english_rag_block(en_recipe: dict[str, Any]) -> str:
     steps_str = " ".join(f"{idx}. {s}" for idx, s in enumerate(en_recipe["steps"], start=1))
     return (
         f"{CHAT_RAG_HEADER}\n"
-        f"Name: {en_recipe['name']} ({en_recipe['cookingTimeMinutes']} min, {en_recipe['difficulty']})\n"
-        f"Ingredients: {ing_str}\n"
-        f"Steps: {steps_str}"
+        f"1. {en_recipe['name']} ({en_recipe['cookingTimeMinutes']} min, {en_recipe['difficulty']})\n"
+        f"   Ingredients: {ing_str}\n"
+        f"   Method: {steps_str}"
     )
 
 
@@ -1590,13 +1633,17 @@ def transform_arabic_recipe_for_goal(recipe: dict[str, Any], canonical_goal: str
     difficulty = str(recipe["difficulty"])
 
     def _sub(text: str, pairs: list[tuple[str, str]]) -> str:
-        out = text
-        for src, dst in pairs:
-            out = out.replace(src, dst)
-        return out
+        if not pairs:
+            return text
+        ordered = sorted(pairs, key=lambda kv: len(kv[0]), reverse=True)
+        pair_map = dict(ordered)
+        pattern = re.compile("|".join(re.escape(k) for k, _ in ordered))
+        return pattern.sub(lambda m: pair_map[m.group(0)], text)
 
     if canonical_goal == "Healthier":
         swaps = [
+            ("زبدة أو سمنة", "زيت زيتون"),
+            ("زبدة أو زيت", "زيت زيتون"),
             ("زبدة", "زيت زيتون"),
             ("سمنة", "زيت زيتون"),
             ("سكر", "عسل نحل"),
@@ -1610,20 +1657,40 @@ def transform_arabic_recipe_for_goal(recipe: dict[str, Any], canonical_goal: str
     elif canonical_goal == "Vegan":
         swaps = [
             ("صدور أو أوراك فراخ", "حمص ومكعبات توفو"),
-            ("صدور فراخ", "حمص مسلوق"),
+            ("فراخ مقطعة (صدور وأوراك)", "مكعبات حمص ومشروم متبلة"),
+            ("صدور فراخ", "حمص مسلوق ومكعبات توفو"),
+            ("فراخ شرائح", "شرائح مشروم وحمص"),
+            ("قطع فراخ", "مكعبات توفو وحمص"),
             ("فراخ", "حمص ومشروم"),
+            ("لحمة ستيك مكعبات", "مكعبات مشروم بورتوبيلو"),
+            ("لحمة موزة أو مكعبات", "عدس بني ومشروم متبل"),
             ("لحمة مفرومة", "عدس بني ومشروم مفروم"),
+            ("لحمة مكعبات", "حمص ومشروم مكعبات"),
             ("لحمة", "عدس وحمص"),
             ("كبدة بقري", "مشروم وباذنجان مشوي"),
             ("سمك فيليه", "باذنجان مشوي وحمص"),
+            ("بيضات كبيرة", "توفو مفتت مع كركم"),
             ("بيضات", "توفو مفتت مع كركم"),
             ("بيضة", "توفو مفتت"),
+            ("زبدة أو سمنة", "زيت زيتون"),
+            ("زبدة أو زيت", "زيت زيتون"),
             ("زبدة", "زيت زيتون"),
-            ("لبن", "لبن شوفان أو لوز غير محلى"),
-            ("جبنة موتزاريلا", "خميرة غذائية أو جبنة نباتي"),
+            ("سمنة", "زيت زيتون"),
+            ("كريمة طهي أو لبن", "كريمة جوز هند أو لبن شوفان"),
+            ("لبن أو كريمة طهي", "لبن شوفان أو كريمة نباتية"),
+            ("كريمة طهي", "كريمة جوز هند"),
+            ("لبن", "لبن شوفان غير محلى"),
+            ("جبنة بارميزان أو شيدر", "خميرة غذائية أو جبنة نباتي"),
+            ("جبنة شيدر أو فيتا", "جبنة نباتي"),
+            ("جبنة موتزاريلا", "جبنة نباتي أو خميرة غذائية"),
+            ("جبنة بارميزان", "خميرة غذائية"),
             ("جبنة شيدر", "جبنة نباتي"),
+            ("جبنة فيتا", "جبنة نباتي"),
             ("جبنة", "جبنة نباتي"),
+            ("زبادي يوناني", "زبادي نباتي"),
             ("زبادي", "زبادي نباتي"),
+            ("عسل نحل", "شراب القيقب"),
+            ("شوربة فراخ أو خضار", "شوربة خضار"),
             ("شوربة فراخ", "شوربة خضار"),
             ("شوربة", "شوربة خضار"),
         ]
@@ -1636,8 +1703,10 @@ def transform_arabic_recipe_for_goal(recipe: dict[str, Any], canonical_goal: str
                     ("اللحمة", "العدس"),
                     ("البيض", "التوفو"),
                     ("الزبدة", "زيت الزيتون"),
+                    ("الكريمة", "كريمة جوز الهند"),
                     ("اللبن", "اللبن النباتي"),
                     ("السمك", "الباذنجان المشوي"),
+                    ("الجبنة", "الجبنة النباتي"),
                 ],
             )
             for s in steps
@@ -1656,10 +1725,16 @@ def transform_arabic_recipe_for_goal(recipe: dict[str, Any], canonical_goal: str
         desc = f"نسخة سريعة من {name} تنجز في {minutes} دقيقة فقط بخطوات مختصرة."
     elif canonical_goal == "Budget-friendly":
         swaps = [
-            ("لحمة مفرومة", "عدس بجبة مع ربع لحمة"),
+            ("لحمة مفرومة", "عدس بجبة مع قليل من اللحمة"),
+            ("لحمة ستيك مكعبات", "مكعبات صدور فراخ أو عدس"),
             ("جبنة موتزاريلا", "بشاميل خفيف"),
+            ("جبنة بارميزان أو شيدر", "جبنة شيدر اقتصادية"),
+            ("جبنة بارميزان", "جبنة رومي مبشورة"),
             ("زيت زيتون", "زيت نباتي"),
             ("سمك فيليه", "سمك بلطي فيليه أو تونة"),
+            ("كريمة طهي أو لبن", "لبن مع ملعقة دقيق"),
+            ("لبن أو كريمة طهي", "لبن مع ملعقة دقيق"),
+            ("كريمة طهي", "لبن مع ملعقة صغيرة دقيق"),
         ]
         ingredients = [_sub(i, swaps) for i in ingredients]
         new_name = f"{name} اقتصادي"
@@ -1671,9 +1746,22 @@ def transform_arabic_recipe_for_goal(recipe: dict[str, Any], canonical_goal: str
         desc = f"نسخة غنية بالبروتين من {name} مناسبة للرياضيين والشبع لفترة أطول."
     elif canonical_goal == "Dairy-free":
         swaps = [
+            ("زبدة أو سمنة", "زيت زيتون"),
+            ("زبدة أو زيت", "زيت زيتون"),
             ("زبدة", "زيت زيتون"),
-            ("لبن", "لبن لوز أو جوز هند"),
+            ("سمنة", "زيت زيتون"),
+            ("كريمة طهي أو لبن", "كريمة جوز هند أو لبن لوز"),
+            ("لبن أو كريمة طهي", "لبن لوز أو كريمة جوز هند"),
+            ("كريمة طهي", "كريمة جوز هند"),
+            ("لبن", "لبن لوز أو شوفان"),
+            ("جبنة بارميزان أو شيدر", "خميرة غذائية أو جبنة نباتي"),
+            ("جبنة شيدر أو فيتا", "جبنة نباتي خالية من الألبان"),
+            ("جبنة موتزاريلا", "جبنة نباتي خالية من الألبان"),
+            ("جبنة بارميزان", "خميرة غذائية"),
+            ("جبنة شيدر", "جبنة نباتي خالية من الألبان"),
+            ("جبنة فيتا", "جبنة نباتي خالية من الألبان"),
             ("جبنة", "خميرة غذائية"),
+            ("زبادي يوناني", "زبادي جوز هند"),
             ("زبادي", "زبادي جوز هند"),
         ]
         ingredients = [_sub(i, swaps) for i in ingredients]
@@ -1681,24 +1769,44 @@ def transform_arabic_recipe_for_goal(recipe: dict[str, Any], canonical_goal: str
         desc = f"نسخة خالية تماما من الألبان من {name} باستخدام زيت الزيتون والبدائل النباتية."
     elif canonical_goal == "Gluten-free":
         swaps = [
+            ("مكرونة لسان عصفور", "أرز بسمتي أو كينوا"),
             ("مكرونة قلم", "مكرونة أرز خالية من الجلوتين"),
             ("مكرونة اسباجتي", "مكرونة أرز خالية من الجلوتين"),
             ("مكرونة", "مكرونة أرز خالية من الجلوتين"),
+            ("رقائق ملفيه أو عيش محمص", "رقائق أرز مقرمشة خالية من الجلوتين"),
+            ("أرغفة تورتيلا أو عيش رقيق", "أرغفة تورتيلا ذرة خالية من الجلوتين"),
+            ("أرغفة عيش بلدي", "أرغفة عيش ذرة خالي من الجلوتين"),
+            ("عيش تورتيلا", "تورتيلا ذرة خالية من الجلوتين"),
             ("عيش بلدي", "عيش ذرة خالي من الجلوتين"),
-            ("عيش", "عيش ذرة"),
+            ("عيش", "عيش ذرة خالي من الجلوتين"),
             ("دقيق", "نشا ذرة أو دقيق أرز"),
+            ("شوفان", "شوفان خالٍ من الجلوتين"),
+            ("صويا صوص", "تماري خالٍ من الجلوتين"),
         ]
         ingredients = [_sub(i, swaps) for i in ingredients]
         new_name = f"{name} بدون جلوتين"
         desc = f"نسخة خالية من الجلوتين من {name} باستخدام بدائل الذرة والأرز."
     else:  # Low-carb
         swaps = [
-            ("أرز مصري", "قرنبيط مفروم كبديل للأرز"),
+            ("أرز أبيض مصري", "قرنبيط مفروم"),
+            ("أرز مصري", "قرنبيط مفروم"),
             ("أرز أبيض", "قرنبيط مفروم"),
+            ("أرز بارد مطبوخ", "قرنبيط مطهو على البخار"),
+            ("أرز مطبوخ", "قرنبيط مفروم مطهو"),
             ("أرز", "قرنبيط مفروم"),
+            ("مكرونة لسان عصفور", "شرائح كوسة صغيرة"),
+            ("مكرونة قلم", "شرائح كوسة"),
+            ("مكرونة اسباجتي", "نودلز كوسة"),
             ("مكرونة", "شرائح كوسة"),
-            ("بطاطس", "كوسة أو قرنبيط"),
+            ("بطاطس", "قرنبيط أو كوسة"),
+            ("رقائق ملفيه أو عيش محمص", "شرائح لوز وجوز هند محمص"),
+            ("أرغفة تورتيلا أو عيش رقيق", "أوراق خس مقرمشة لللف"),
+            ("أرغفة عيش بلدي", "أوراق خس مقرمشة لللف"),
+            ("عيش تورتيلا", "أوراق خس لللف"),
+            ("عيش بلدي", "أوراق خس لللف"),
             ("عيش", "أوراق خس لللف"),
+            ("شوفان", "دقيق لوز"),
+            ("سكر", "محلي خالٍ من السكر"),
         ]
         ingredients = [_sub(i, swaps) for i in ingredients]
         new_name = f"{name} قليل الكربوهيدرات"
@@ -1727,10 +1835,16 @@ def _format_ar_recipe_text(recipe: dict[str, Any], compact: bool = False) -> str
     return f"الوصفة: {recipe['name']}\nالمكونات:\n{ings}\nالخطوات:\n{steps}"
 
 
-def _rank_ar_recipes(tokens: list[str], rng: random.Random, limit: int = 3) -> list[dict[str, Any]]:
+def _rank_ar_recipes(
+    tokens: list[str],
+    rng: random.Random,
+    limit: int = 3,
+    recipe_pool: list[dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    pool = recipe_pool if recipe_pool is not None else ARABIC_RECIPES
     q = set(tokens)
     scored = []
-    for r in ARABIC_RECIPES:
+    for r in pool:
         r_toks = set(r["tokens"])
         m = len(q & r_toks)
         if m > 0:
@@ -1739,23 +1853,58 @@ def _rank_ar_recipes(tokens: list[str], rng: random.Random, limit: int = 3) -> l
     chosen = [x[2] for x in scored[:limit]]
     if len(chosen) < limit:
         seen = {c["name"] for c in chosen}
-        rest = [r for r in ARABIC_RECIPES if r["name"] not in seen]
+        rest = [r for r in pool if r["name"] not in seen]
         rng.shuffle(rest)
         chosen.extend(rest[: limit - len(chosen)])
     return chosen[:limit]
+
+
+def _split_counts(total_n: int) -> tuple[int, int, int]:
+    """Return ``(train_n, val_n, test_n)`` matching ~85% / 7.5% / 7.5%."""
+    if total_n < 10:
+        return total_n, 0, 0
+    val_n = max(1, round(total_n * 0.075))
+    test_n = max(1, round(total_n * 0.075))
+    if val_n + test_n >= total_n:
+        return total_n, 0, 0
+    return total_n - val_n - test_n, val_n, test_n
+
+
+def _format_ar_suggest_rag_ctx(recipes: list[dict[str, Any]]) -> str:
+    blocks: list[str] = []
+    for idx, x in enumerate(recipes, start=1):
+        diff_ar = ARABIC_DIFFICULTY_MAP.get(str(x.get("difficulty", "Medium")), "متوسط")
+        ings = "، ".join(x["ingredients"][:8])
+        steps = " ".join(x["steps"][:2])
+        blocks.append(
+            f"{idx}. {x['name']} ({x['cookingTimeMinutes']} دقيقة، {diff_ar})\n"
+            f"   المكونات: {ings}\n"
+            f"   الخطوات: {steps}"
+        )
+    return "\n\n".join(blocks)
 
 
 def generate_arabic_examples(
     en_recipes_by_name: dict[str, dict[str, Any]],
     rng: random.Random,
     ar_counts: dict[str, int],
+    val_ar_names: set[str] | None = None,
+    test_ar_names: set[str] | None = None,
+    val_en_names: set[str] | None = None,
+    test_en_names: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Generate verified Arabic (MSA + Egyptian culinary) examples across all 5 tasks."""
     rows: list[dict[str, Any]] = []
+    val_ar_set = set(val_ar_names or ())
+    test_ar_set = set(test_ar_names or ())
+    val_en_set = set(val_en_names or ())
+    test_en_set = set(test_en_names or ())
+
+    train_ar_recipes = [r for r in ARABIC_RECIPES if r["name"] not in val_ar_set and r["name"] not in test_ar_set]
+    val_ar_recipes = [r for r in ARABIC_RECIPES if r["name"] in val_ar_set]
+    test_ar_recipes = [r for r in ARABIC_RECIPES if r["name"] in test_ar_set]
 
     # ── 1A. Arabic Chat: Full Structured Recipes (ingredients + numbered steps) ──
-    # Note: Keep exact eval-gate prompts ("طريقة عمل الفتة المصري", "طريقة عمل الفراخ في الفرن")
-    # out of the template list so eval gate tests generalization cleanly.
     ar_chat_recipe_tmpls = [
         "إزاي أعمل {name} في البيت؟",
         "ما هي مكونات وخطوات {name}؟",
@@ -1765,40 +1914,74 @@ def generate_arabic_examples(
         "اكتب لي وصفة {name} بالتفصيل.",
         "ممكن طريقة عمل {name} بالتفصيل؟",
         "عايز أطبخ {name}، إيه المكونات والخطوات؟",
+        "طريقة تحضير {name}",
+        "وصفة {name} الأصلية",
+        "مقادير {name} وطريقة عملها",
     ]
-    ar_recipe_buckets: list[list[tuple[str, list[dict[str, str]]]]] = []
-    shuffled_recipes = list(ARABIC_RECIPES)
-    rng.shuffle(shuffled_recipes)
-    for r in shuffled_recipes:
-        answer = format_arabic_chat_recipe(r)
-        tmpls = list(ar_chat_recipe_tmpls)
-        rng.shuffle(tmpls)
-        ar_recipe_buckets.append(
-            [
-                (
-                    r["name"],
-                    [{"role": "user", "content": tmpl.format(name=r["name"])}, {"role": "assistant", "content": answer}],
-                )
-                for tmpl in tmpls
-            ]
-        )
-    ar_recipe_chat_pool: list[tuple[str, list[dict[str, str]]]] = []
-    for round_idx in range(len(ar_chat_recipe_tmpls)):
-        for bucket in ar_recipe_buckets:
-            if round_idx < len(bucket):
-                ar_recipe_chat_pool.append(bucket[round_idx])
-    for recipe_group, msgs in ar_recipe_chat_pool[: ar_counts["chat_recipe"]]:
-        rows.append(
-            {
-                "task": "chat",
-                "chat_subtype": "recipe",
-                "language": "ar",
-                "is_off_topic": False,
-                "is_replay": False,
-                "recipe_group": recipe_group,
-                "messages": [{"role": "system", "content": PROMPTS_BY_TASK["chat"]}, *msgs],
-            }
-        )
+    core_pinned = {"الفتة المصري باللحمة", "صينية فراخ مشوية في الفرن"}
+
+    def _build_ar_chat_recipe_pool(
+        pool_recipes: list[dict[str, Any]],
+        prioritize_core: bool = False,
+    ) -> list[tuple[str, list[dict[str, str]]]]:
+        buckets: list[tuple[str, list[tuple[str, list[dict[str, str]]]]]] = []
+        shuffled = list(pool_recipes)
+        rng.shuffle(shuffled)
+        for r in shuffled:
+            answer = format_arabic_chat_recipe(r)
+            aliases = ARABIC_RECIPE_ALIASES.get(r["name"], [r["name"]])
+            seen_q: set[str] = set()
+            candidates: list[tuple[str, list[dict[str, str]]]] = []
+            for alias in aliases:
+                for tmpl in ar_chat_recipe_tmpls:
+                    q = tmpl.format(name=alias).strip()
+                    if q in ARABIC_RESERVED_PROMPTS or q in seen_q:
+                        continue
+                    seen_q.add(q)
+                    candidates.append(
+                        (
+                            r["name"],
+                            [{"role": "user", "content": q}, {"role": "assistant", "content": answer}],
+                        )
+                    )
+            rng.shuffle(candidates)
+            buckets.append((r["name"], candidates))
+
+        flat: list[tuple[str, list[dict[str, str]]]] = []
+        cursors = [0] * len(buckets)
+        max_rounds = max((len(b) for _, b in buckets), default=0)
+        for round_idx in range(max_rounds):
+            for b_idx, (r_name, bucket) in enumerate(buckets):
+                take = 2 if (prioritize_core and r_name in core_pinned and round_idx < 6) else 1
+                for _ in range(take):
+                    cur = cursors[b_idx]
+                    if cur < len(bucket):
+                        flat.append(bucket[cur])
+                        cursors[b_idx] += 1
+        return flat
+
+    cr_train_n, cr_val_n, cr_test_n = _split_counts(ar_counts["chat_recipe"])
+    cr_split_specs = [
+        ("train", train_ar_recipes, cr_train_n, True),
+        ("val", val_ar_recipes or train_ar_recipes, cr_val_n, False),
+        ("test", test_ar_recipes or train_ar_recipes, cr_test_n, False),
+    ]
+    for split_name, pool_list, target_n, prio in cr_split_specs:
+        if target_n <= 0:
+            continue
+        for recipe_group, msgs in _build_ar_chat_recipe_pool(pool_list, prioritize_core=prio)[:target_n]:
+            rows.append(
+                {
+                    "task": "chat",
+                    "chat_subtype": "recipe",
+                    "language": "ar",
+                    "is_off_topic": False,
+                    "is_replay": False,
+                    "recipe_group": recipe_group,
+                    "split_target": split_name,
+                    "messages": [{"role": "system", "content": PROMPTS_BY_TASK["chat"]}, *msgs],
+                }
+            )
 
     # ── 1B. Arabic Chat: Bilingual RAG-to-Arabic Grounded Recipes (80% AR-RAG, 20% EN-RAG fallback) ──
     rag_wrappers = [
@@ -1811,7 +1994,7 @@ def generate_arabic_examples(
         "عايز أعمل {name_ar} في البيت",
         "إزاي أحضر {name_ar} بالمقادير والخطوات؟",
     ]
-    bilingual_items = [
+    all_bilingual = [
         (en_name, rec)
         for en_name, rec in en_recipes_by_name.items()
         if en_name not in HELD_OUT_EVAL_GATE_RECIPES
@@ -1819,103 +2002,120 @@ def generate_arabic_examples(
         and rec.get("ingredients_ar")
         and rec.get("steps_ar")
     ]
-    rng.shuffle(bilingual_items)
+    train_bilingual = [(n, r) for n, r in all_bilingual if n not in val_en_set and n not in test_en_set]
+    val_bilingual = [(n, r) for n, r in all_bilingual if n in val_en_set]
+    test_bilingual = [(n, r) for n, r in all_bilingual if n in test_en_set]
 
-    ar_rag_buckets: list[list[tuple[str, list[dict[str, str]]]]] = []
-    en_rag_buckets: list[list[tuple[str, list[dict[str, str]]]]] = []
-    for en_name, rec in bilingual_items:
-        ar_recipe_dict = {
-            "name": rec["name_ar"],
-            "ingredients": rec["ingredients_ar"],
-            "steps": rec["steps_ar"],
-            "cookingTimeMinutes": rec["cookingTimeMinutes"],
-            "difficulty": rec["difficulty"],
-        }
-        ar_answer = format_arabic_chat_recipe(ar_recipe_dict)
-        ar_rag_block = format_arabic_rag_block(rec)
-        en_rag_block = format_english_rag_block(rec)
-
-        mapped_prompts = EN_TO_AR_RAG_TRANSLATIONS.get(en_name, {}).get("user_prompts")
-        base_queries = list(mapped_prompts) if mapped_prompts else [
-            t.format(name_ar=rec["name_ar"]) for t in ar_rag_prompt_tmpls
-        ]
-
-        per_ar_rag = [
-            (
-                en_name,
-                [
-                    {"role": "user", "content": f"{wrap.format(q=base_q)}\n\n{ar_rag_block}"},
-                    {"role": "assistant", "content": ar_answer},
-                ],
-            )
-            for base_q in base_queries
-            for wrap in rag_wrappers
-        ]
-        per_en_rag = [
-            (
-                en_name,
-                [
-                    {"role": "user", "content": f"{wrap.format(q=base_q)}\n\n{en_rag_block}"},
-                    {"role": "assistant", "content": ar_answer},
-                ],
-            )
-            for base_q in base_queries
-            for wrap in rag_wrappers
-        ]
-        rng.shuffle(per_ar_rag)
-        rng.shuffle(per_en_rag)
-        ar_rag_buckets.append(per_ar_rag)
-        en_rag_buckets.append(per_en_rag)
-
-    ar_rag_flat: list[tuple[str, list[dict[str, str]]]] = []
-    max_ar_rounds = max((len(b) for b in ar_rag_buckets), default=0)
-    for round_idx in range(max_ar_rounds):
-        for bucket in ar_rag_buckets:
-            if round_idx < len(bucket):
-                ar_rag_flat.append(bucket[round_idx])
-
-    en_rag_flat: list[tuple[str, list[dict[str, str]]]] = []
-    max_en_rounds = max((len(b) for b in en_rag_buckets), default=0)
-    for round_idx in range(max_en_rounds):
-        for bucket in en_rag_buckets:
-            if round_idx < len(bucket):
-                en_rag_flat.append(bucket[round_idx])
-
-    # Interleave 4:1 (80% AR-RAG -> AR, 20% EN-RAG -> AR fallback)
-    combined_rag_pool: list[tuple[str, list[dict[str, str]]]] = []
-    ar_idx = 0
-    en_idx = 0
-    target_rag = ar_counts["chat_rag"]
-    while len(combined_rag_pool) < target_rag and (ar_idx < len(ar_rag_flat) or en_idx < len(en_rag_flat)):
-        for _ in range(4):
-            if ar_idx < len(ar_rag_flat) and len(combined_rag_pool) < target_rag:
-                combined_rag_pool.append(ar_rag_flat[ar_idx])
-                ar_idx += 1
-        if en_idx < len(en_rag_flat) and len(combined_rag_pool) < target_rag:
-            combined_rag_pool.append(en_rag_flat[en_idx])
-            en_idx += 1
-
-    for recipe_group, msgs in combined_rag_pool[:target_rag]:
-        rows.append(
-            {
-                "task": "chat",
-                "chat_subtype": "rag_recipe",
-                "language": "ar",
-                "is_off_topic": False,
-                "is_replay": False,
-                "recipe_group": recipe_group,
-                "messages": [{"role": "system", "content": PROMPTS_BY_TASK["chat"]}, *msgs],
+    def _build_bilingual_rag_pool(
+        items: list[tuple[str, dict[str, Any]]],
+        target_rag: int,
+    ) -> list[tuple[str, list[dict[str, str]]]]:
+        rng.shuffle(items)
+        ar_rag_buckets: list[list[tuple[str, list[dict[str, str]]]]] = []
+        en_rag_buckets: list[list[tuple[str, list[dict[str, str]]]]] = []
+        for en_name, rec in items:
+            ar_recipe_dict = {
+                "name": rec["name_ar"],
+                "ingredients": rec["ingredients_ar"],
+                "steps": rec["steps_ar"],
+                "cookingTimeMinutes": rec["cookingTimeMinutes"],
+                "difficulty": rec["difficulty"],
             }
-        )
+            ar_answer = format_arabic_chat_recipe(ar_recipe_dict)
+            ar_rag_block = format_arabic_rag_block(rec)
+            en_rag_block = format_english_rag_block(rec)
+
+            mapped_prompts = EN_TO_AR_RAG_TRANSLATIONS.get(en_name, {}).get("user_prompts")
+            base_queries = list(mapped_prompts) if mapped_prompts else [
+                t.format(name_ar=rec["name_ar"]) for t in ar_rag_prompt_tmpls
+            ]
+
+            per_ar_rag = [
+                (
+                    en_name,
+                    [
+                        {"role": "user", "content": f"{wrap.format(q=base_q)}\n\n{ar_rag_block}"},
+                        {"role": "assistant", "content": ar_answer},
+                    ],
+                )
+                for base_q in base_queries
+                for wrap in rag_wrappers
+            ]
+            per_en_rag = [
+                (
+                    en_name,
+                    [
+                        {"role": "user", "content": f"{wrap.format(q=base_q)}\n\n{en_rag_block}"},
+                        {"role": "assistant", "content": ar_answer},
+                    ],
+                )
+                for base_q in base_queries
+                for wrap in rag_wrappers
+            ]
+            rng.shuffle(per_ar_rag)
+            rng.shuffle(per_en_rag)
+            ar_rag_buckets.append(per_ar_rag)
+            en_rag_buckets.append(per_en_rag)
+
+        ar_rag_flat: list[tuple[str, list[dict[str, str]]]] = []
+        max_ar_rounds = max((len(b) for b in ar_rag_buckets), default=0)
+        for round_idx in range(max_ar_rounds):
+            for bucket in ar_rag_buckets:
+                if round_idx < len(bucket):
+                    ar_rag_flat.append(bucket[round_idx])
+
+        en_rag_flat: list[tuple[str, list[dict[str, str]]]] = []
+        max_en_rounds = max((len(b) for b in en_rag_buckets), default=0)
+        for round_idx in range(max_en_rounds):
+            for bucket in en_rag_buckets:
+                if round_idx < len(bucket):
+                    en_rag_flat.append(bucket[round_idx])
+
+        combined: list[tuple[str, list[dict[str, str]]]] = []
+        ar_idx = 0
+        en_idx = 0
+        while len(combined) < target_rag and (ar_idx < len(ar_rag_flat) or en_idx < len(en_rag_flat)):
+            for _ in range(4):
+                if ar_idx < len(ar_rag_flat) and len(combined) < target_rag:
+                    combined.append(ar_rag_flat[ar_idx])
+                    ar_idx += 1
+            if en_idx < len(en_rag_flat) and len(combined) < target_rag:
+                combined.append(en_rag_flat[en_idx])
+                en_idx += 1
+        return combined
+
+    rag_train_n, rag_val_n, rag_test_n = _split_counts(ar_counts["chat_rag"])
+    for split_name, items, target_n in (
+        ("train", train_bilingual, rag_train_n),
+        ("val", val_bilingual or train_bilingual, rag_val_n),
+        ("test", test_bilingual or train_bilingual, rag_test_n),
+    ):
+        if target_n <= 0:
+            continue
+        for recipe_group, msgs in _build_bilingual_rag_pool(list(items), target_n):
+            rows.append(
+                {
+                    "task": "chat",
+                    "chat_subtype": "rag_recipe",
+                    "language": "ar",
+                    "is_off_topic": False,
+                    "is_replay": False,
+                    "recipe_group": recipe_group,
+                    "split_target": split_name,
+                    "messages": [{"role": "system", "content": PROMPTS_BY_TASK["chat"]}, *msgs],
+                }
+            )
 
     # ── 1C. Arabic Chat: Culinary Q&A (tips, swaps, safety, 2-turn follow-ups) ──
-    ar_qa_pool: list[list[dict[str, str]]] = []
+    ar_qa_pool: list[tuple[str, list[dict[str, str]]]] = []
     ar_wrappers = ["{q}", "يا شيفلي، {q}", "ممكن تساعدني: {q}", "سؤال في المطبخ: {q}", "لو سمحت {q}"]
-    for q, a in ARABIC_CHAT_QAS:
+    for qa_idx, (q, a) in enumerate(ARABIC_CHAT_QAS):
         for w in ar_wrappers:
-            ar_qa_pool.append([{"role": "user", "content": w.format(q=q)}, {"role": "assistant", "content": a}])
+            ar_qa_pool.append(
+                (f"qa_ar_{qa_idx}", [{"role": "user", "content": w.format(q=q)}, {"role": "assistant", "content": a}])
+            )
 
-    for r in ARABIC_RECIPES[:14]:
+    for r in train_ar_recipes[:14]:
         u1 = f"قولي وصفة {r['name']} سريعا."
         a1 = format_arabic_chat_recipe(r)
         for fq, fa in [
@@ -1923,15 +2123,18 @@ def generate_arabic_examples(
             ("ينفع أجهزها بدري؟", f"نعم، يمكنك تجهيز مكونات {r['name']} مسبقا في الثلاجة لمدة يوم ثم طهيها في {r['cookingTimeMinutes']} دقيقة وقت التقديم."),
         ]:
             ar_qa_pool.append(
-                [
-                    {"role": "user", "content": u1},
-                    {"role": "assistant", "content": a1},
-                    {"role": "user", "content": fq},
-                    {"role": "assistant", "content": fa},
-                ]
+                (
+                    f"qa_ar_followup_{r['name']}",
+                    [
+                        {"role": "user", "content": u1},
+                        {"role": "assistant", "content": a1},
+                        {"role": "user", "content": fq},
+                        {"role": "assistant", "content": fa},
+                    ],
+                )
             )
     rng.shuffle(ar_qa_pool)
-    for msgs in ar_qa_pool[: ar_counts["chat_qa"]]:
+    for topic_group, msgs in ar_qa_pool[: ar_counts["chat_qa"]]:
         rows.append(
             {
                 "task": "chat",
@@ -1939,19 +2142,30 @@ def generate_arabic_examples(
                 "language": "ar",
                 "is_off_topic": False,
                 "is_replay": False,
+                "topic_group": topic_group,
                 "messages": [{"role": "system", "content": PROMPTS_BY_TASK["chat"]}, *msgs],
             }
         )
 
-    # ── 1D. Arabic Chat: Off-Topic Refusals ──
-    ar_off_pool: list[list[dict[str, str]]] = []
+    # ── 1D. Arabic Chat: Off-Topic Refusals (bare direct questions first, then wrapped) ──
+    bare_ar_off: list[tuple[str, list[dict[str, str]]]] = []
+    wrapped_ar_off: list[tuple[str, list[dict[str, str]]]] = []
     off_wraps = ["{q}", "ممكن {q}", "يا شيفلي {q}", "سؤال: {q}", "بسرعة {q}"]
-    for q, topic in ARABIC_OFF_TOPIC_TOPICS:
+    for q_idx, (q, topic) in enumerate(ARABIC_OFF_TOPIC_TOPICS):
         for idx, w in enumerate(off_wraps):
-            reply = ARABIC_REFUSAL_TEMPLATES[idx % len(ARABIC_REFUSAL_TEMPLATES)].format(topic=topic)
-            ar_off_pool.append([{"role": "user", "content": w.format(q=q)}, {"role": "assistant", "content": reply}])
-    rng.shuffle(ar_off_pool)
-    for msgs in ar_off_pool[: ar_counts["chat_off_topic"]]:
+            prompt_text = w.format(q=q).strip()
+            if prompt_text in ARABIC_RESERVED_PROMPTS:
+                continue
+            reply = ARABIC_REFUSAL_TEMPLATES[(q_idx + idx) % len(ARABIC_REFUSAL_TEMPLATES)].format(topic=topic)
+            pair = (f"off_ar_{q_idx}", [{"role": "user", "content": prompt_text}, {"role": "assistant", "content": reply}])
+            if idx == 0:
+                bare_ar_off.append(pair)
+            else:
+                wrapped_ar_off.append(pair)
+    rng.shuffle(bare_ar_off)
+    rng.shuffle(wrapped_ar_off)
+    ar_off_pool = bare_ar_off + wrapped_ar_off
+    for topic_group, msgs in ar_off_pool[: ar_counts["chat_off_topic"]]:
         rows.append(
             {
                 "task": "chat",
@@ -1959,6 +2173,7 @@ def generate_arabic_examples(
                 "language": "ar",
                 "is_off_topic": True,
                 "is_replay": False,
+                "topic_group": topic_group,
                 "messages": [{"role": "system", "content": PROMPTS_BY_TASK["chat"]}, *msgs],
             }
         )
@@ -1974,101 +2189,149 @@ def generate_arabic_examples(
         "عايز طريقة {name} سهلة ومظبوطة.",
         "وصفة غدا: {name}.",
     ]
-    ar_gen_pool = []
-    for r in ARABIC_RECIPES:
-        payload = json.dumps(_to_ai_recipe(r), ensure_ascii=False)
-        for t in ar_gen_tmpls:
-            up = t.format(
-                name=r["name"],
-                minutes=r["cookingTimeMinutes"],
-                ing1=r["ingredients"][0],
-                ing2=r["ingredients"][1],
-            )
-            ar_gen_pool.append(
-                {
-                    "task": "generateRecipe",
-                    "language": "ar",
-                    "is_off_topic": False,
-                    "recipe_group": r["name"],
-                    "messages": [
-                        {"role": "system", "content": PROMPTS_BY_TASK["generateRecipe"]},
-                        {"role": "user", "content": up},
-                        {"role": "assistant", "content": payload},
-                    ],
-                }
-            )
-    rng.shuffle(ar_gen_pool)
-    rows.extend(ar_gen_pool[: ar_counts["generateRecipe"]])
+
+    def _build_ar_gen_pool(pool_recipes: list[dict[str, Any]], split_name: str) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for r in pool_recipes:
+            payload = json.dumps(_to_ai_recipe(r), ensure_ascii=False)
+            for t in ar_gen_tmpls:
+                up = t.format(
+                    name=r["name"],
+                    minutes=r["cookingTimeMinutes"],
+                    ing1=r["ingredients"][0],
+                    ing2=r["ingredients"][1],
+                )
+                out.append(
+                    {
+                        "task": "generateRecipe",
+                        "language": "ar",
+                        "is_off_topic": False,
+                        "recipe_group": r["name"],
+                        "split_target": split_name,
+                        "messages": [
+                            {"role": "system", "content": PROMPTS_BY_TASK["generateRecipe"]},
+                            {"role": "user", "content": up},
+                            {"role": "assistant", "content": payload},
+                        ],
+                    }
+                )
+        rng.shuffle(out)
+        return out
+
+    gen_train_n, gen_val_n, gen_test_n = _split_counts(ar_counts["generateRecipe"])
+    rows.extend(_build_ar_gen_pool(train_ar_recipes, "train")[:gen_train_n])
+    if gen_val_n > 0:
+        rows.extend(_build_ar_gen_pool(val_ar_recipes or train_ar_recipes, "val")[:gen_val_n])
+    if gen_test_n > 0:
+        rows.extend(_build_ar_gen_pool(test_ar_recipes or train_ar_recipes, "test")[:gen_test_n])
 
     # ── 3. Arabic optimizeRecipe (strict JSON) ──
-    ar_opt_pool = []
-    for idx, r in enumerate(ARABIC_RECIPES):
-        for g_idx, (ar_goal, canonical_goal) in enumerate(ARABIC_OPT_GOALS):
-            orig = _format_ar_recipe_text(r, compact=(idx + g_idx) % 2 == 1)
-            up = f"Original recipe:\n{orig}\n\nOptimization goal: {ar_goal}"
-            payload = json.dumps(transform_arabic_recipe_for_goal(r, canonical_goal), ensure_ascii=False)
-            ar_opt_pool.append(
+    def _build_ar_opt_pool(pool_recipes: list[dict[str, Any]], split_name: str) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for idx, r in enumerate(pool_recipes):
+            for g_idx, (ar_goal, canonical_goal) in enumerate(ARABIC_OPT_GOALS):
+                orig = _format_ar_recipe_text(r, compact=(idx + g_idx) % 2 == 1)
+                up = f"Original recipe:\n{orig}\n\nOptimization goal: {ar_goal}"
+                payload = json.dumps(transform_arabic_recipe_for_goal(r, canonical_goal), ensure_ascii=False)
+                out.append(
+                    {
+                        "task": "optimizeRecipe",
+                        "language": "ar",
+                        "is_off_topic": False,
+                        "recipe_group": r["name"],
+                        "split_target": split_name,
+                        "messages": [
+                            {"role": "system", "content": PROMPTS_BY_TASK["optimizeRecipe"]},
+                            {"role": "user", "content": up},
+                            {"role": "assistant", "content": payload},
+                        ],
+                    }
+                )
+        rng.shuffle(out)
+        return out
+
+    opt_train_n, opt_val_n, opt_test_n = _split_counts(ar_counts["optimizeRecipe"])
+    rows.extend(_build_ar_opt_pool(train_ar_recipes, "train")[:opt_train_n])
+    if opt_val_n > 0:
+        rows.extend(_build_ar_opt_pool(val_ar_recipes or train_ar_recipes, "val")[:opt_val_n])
+    if opt_test_n > 0:
+        rows.extend(_build_ar_opt_pool(test_ar_recipes or train_ar_recipes, "test")[:opt_test_n])
+
+    # ── 4. Arabic suggestFromIngredients (strict 3-item JSON, aligned with Flutter prompt) ──
+    def _build_ar_ing_rows(
+        seed_recipes: list[dict[str, Any]],
+        rank_pool: list[dict[str, Any]],
+        target_n: int,
+        split_name: str,
+        seen_prompts: set[str],
+    ) -> list[dict[str, Any]]:
+        if target_n <= 0:
+            return []
+        all_ar_tokens = sorted({tok for r in seed_recipes for tok in r["tokens"]})
+        ar_combos: list[list[str]] = []
+        seen_c: set[tuple[str, ...]] = set()
+        for r in seed_recipes:
+            toks = sorted(r["tokens"])
+            if len(toks) >= 3:
+                for sz in (3, 4):
+                    if len(toks) >= sz:
+                        for offset in range(min(3, len(toks) - sz + 1)):
+                            sub = toks[offset : offset + sz]
+                            if tuple(sub) not in seen_c:
+                                seen_c.add(tuple(sub))
+                                ar_combos.append(sub)
+        attempts = 0
+        while len(ar_combos) < target_n + 40 and attempts < 1000 and len(all_ar_tokens) >= 3:
+            attempts += 1
+            sub = sorted(rng.sample(all_ar_tokens, k=rng.choice([3, 4])))
+            if tuple(sub) not in seen_c:
+                seen_c.add(tuple(sub))
+                ar_combos.append(sub)
+        rng.shuffle(ar_combos)
+        out: list[dict[str, Any]] = []
+        for idx, combo in enumerate(ar_combos):
+            if len(out) >= target_n:
+                break
+            top3 = _rank_ar_recipes(combo, rng, limit=3, recipe_pool=rank_pool)
+            joined = "، ".join(combo)
+            if idx % 5 < 3:
+                ctx = _format_ar_suggest_rag_ctx(top3)
+                up = f"المكونات المتاحة: {joined}\n\nRelevant local recipes:\n{ctx}"
+            elif idx % 5 == 3:
+                up = f"المكونات المتاحة: {joined}"
+            else:
+                up = f"عندي المكونات دي في التلاجة: {joined}"
+            if up.lower() in seen_prompts:
+                continue
+            seen_prompts.add(up.lower())
+            payload = json.dumps([_to_compact_ai_recipe(x) for x in top3], ensure_ascii=False)
+            out.append(
                 {
-                    "task": "optimizeRecipe",
+                    "task": "suggestFromIngredients",
                     "language": "ar",
                     "is_off_topic": False,
-                    "recipe_group": r["name"],
+                    "split_target": split_name,
+                    "referenced_recipes": [x["name"] for x in top3],
                     "messages": [
-                        {"role": "system", "content": PROMPTS_BY_TASK["optimizeRecipe"]},
+                        {"role": "system", "content": PROMPTS_BY_TASK["suggestFromIngredients"]},
                         {"role": "user", "content": up},
                         {"role": "assistant", "content": payload},
                     ],
                 }
             )
-    rng.shuffle(ar_opt_pool)
-    rows.extend(ar_opt_pool[: ar_counts["optimizeRecipe"]])
+        return out
 
-    # ── 4. Arabic suggestFromIngredients (strict 3-item JSON, 60% RAG-grounded) ──
-    all_ar_tokens = sorted({tok for r in ARABIC_RECIPES for tok in r["tokens"]})
-    ar_combos: list[list[str]] = []
-    seen_c: set[tuple[str, ...]] = set()
-    for r in ARABIC_RECIPES:
-        toks = sorted(r["tokens"])
-        if len(toks) >= 3:
-            for sz in (3, 4):
-                if len(toks) >= sz:
-                    sub = toks[:sz]
-                    if tuple(sub) not in seen_c:
-                        seen_c.add(tuple(sub))
-                        ar_combos.append(sub)
-    while len(ar_combos) < ar_counts["suggestFromIngredients"] + 40:
-        sub = sorted(rng.sample(all_ar_tokens, k=rng.choice([3, 4])))
-        if tuple(sub) not in seen_c:
-            seen_c.add(tuple(sub))
-            ar_combos.append(sub)
-    rng.shuffle(ar_combos)
-    for idx, combo in enumerate(ar_combos[: ar_counts["suggestFromIngredients"]]):
-        top3 = _rank_ar_recipes(combo, rng, limit=3)
-        joined = "، ".join(combo)
-        if idx % 5 < 3:
-            ctx = "\n".join(
-                f"- {x['name']} ({x['cookingTimeMinutes']} min, {x['difficulty']}): {', '.join(x['ingredients'][:5])}"
-                for x in top3
-            )
-            up = f"المكونات المتاحة: {joined}\n\nRelevant local recipes:\n{ctx}"
-        else:
-            up = f"عندي المكونات دي في التلاجة: {joined}"
-        payload = json.dumps([_to_compact_ai_recipe(x) for x in top3], ensure_ascii=False)
-        rows.append(
-            {
-                "task": "suggestFromIngredients",
-                "language": "ar",
-                "is_off_topic": False,
-                "messages": [
-                    {"role": "system", "content": PROMPTS_BY_TASK["suggestFromIngredients"]},
-                    {"role": "user", "content": up},
-                    {"role": "assistant", "content": payload},
-                ],
-            }
-        )
+    ing_train_n, ing_val_n, ing_test_n = _split_counts(ar_counts["suggestFromIngredients"])
+    seen_ar_ing_prompts: set[str] = set()
+    rows.extend(_build_ar_ing_rows(train_ar_recipes, train_ar_recipes, ing_train_n, "train", seen_ar_ing_prompts))
+    if ing_val_n > 0:
+        rows.extend(_build_ar_ing_rows(val_ar_recipes or train_ar_recipes, ARABIC_RECIPES, ing_val_n, "val", seen_ar_ing_prompts))
+    if ing_test_n > 0:
+        rows.extend(_build_ar_ing_rows(test_ar_recipes or train_ar_recipes, ARABIC_RECIPES, ing_test_n, "test", seen_ar_ing_prompts))
 
-    # ── 5. Arabic trendyRecipes (strict 5-item compact JSON fitting <1200 tokens) ──
-    ar_trendy = [r for r in ARABIC_RECIPES if r["is_trendy"]]
+    # ── 5. Arabic trendyRecipes (strict 5-item compact JSON fitting <1400 tokens) ──
+    train_ar_trendy = [r for r in train_ar_recipes if r["is_trendy"]]
+    all_ar_trendy = [r for r in ARABIC_RECIPES if r["is_trendy"]]
     ar_trendy_bases = [
         "إيه أشهر 5 وصفات تريند دلوقتي؟",
         "قولي على 5 أكلات تريند على السوشيال ميديا.",
@@ -2076,6 +2339,8 @@ def generate_arabic_examples(
         "اقترح 5 أكلات تريند وسريعة للغدا أو العشا.",
         "أشهر 5 وصفات تريند ممكن أعملها في البيت.",
         "اذكر لي 5 وصفات مشهورة وسريعة على الموضة حاليا.",
+        "رشح لي 5 أكلات تريند على تيك توك وإنستجرام.",
+        "قائمة بأكثر 5 وصفات شعبية وسهلة التحضير اليوم.",
     ]
     ar_trendy_mods = [
         "",
@@ -2102,23 +2367,34 @@ def generate_arabic_examples(
     ]
     ar_trendy_prompts = [f"{b}{m}".strip() for b in ar_trendy_bases for m in ar_trendy_mods]
     rng.shuffle(ar_trendy_prompts)
-    for up in ar_trendy_prompts[: ar_counts["trendyRecipes"]]:
-        chosen = rng.sample(ar_trendy, k=min(5, len(ar_trendy)))
-        payload = json.dumps(
-            [_to_compact_ai_recipe(x, max_ingredients=4, max_steps=2) for x in chosen],
-            ensure_ascii=False,
-        )
-        rows.append(
-            {
-                "task": "trendyRecipes",
-                "language": "ar",
-                "is_off_topic": False,
-                "messages": [
-                    {"role": "system", "content": PROMPTS_BY_TASK["trendyRecipes"]},
-                    {"role": "user", "content": up},
-                    {"role": "assistant", "content": payload},
-                ],
-            }
-        )
+
+    tr_train_n, tr_val_n, tr_test_n = _split_counts(ar_counts["trendyRecipes"])
+    cursor = 0
+    for split_name, target_n, pool in (
+        ("train", tr_train_n, train_ar_trendy),
+        ("val", tr_val_n, all_ar_trendy),
+        ("test", tr_test_n, all_ar_trendy),
+    ):
+        for up in ar_trendy_prompts[cursor : cursor + target_n]:
+            chosen = rng.sample(pool, k=min(5, len(pool)))
+            payload = json.dumps(
+                [_to_compact_ai_recipe(x, max_ingredients=4, max_steps=2) for x in chosen],
+                ensure_ascii=False,
+            )
+            rows.append(
+                {
+                    "task": "trendyRecipes",
+                    "language": "ar",
+                    "is_off_topic": False,
+                    "split_target": split_name,
+                    "referenced_recipes": [x["name"] for x in chosen],
+                    "messages": [
+                        {"role": "system", "content": PROMPTS_BY_TASK["trendyRecipes"]},
+                        {"role": "user", "content": up},
+                        {"role": "assistant", "content": payload},
+                    ],
+                }
+            )
+        cursor += target_n
 
     return rows
