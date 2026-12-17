@@ -1,6 +1,6 @@
 {
   "db_path": "D:\\programming\\projects\\ai_chefly\\exports\\rag\\recipes.db",
-  "size_mb": 0.1914,
+  "size_mb": 0.3086,
   "schema": {
     "total_rows": 62,
     "valid_rows": 62,
@@ -11,16 +11,16 @@
   "hits": 60,
   "hit_at_3_pct": 100.0,
   "latency_ms": {
-    "avg": 5.71,
-    "p50": 5.62,
-    "p95": 10.4,
-    "max": 30.53
+    "avg": 2.69,
+    "p50": 3.45,
+    "p95": 3.99,
+    "max": 4.08
   },
   "sample_outputs": [
     {
       "type": "ingredients",
       "query": "Eggs, Tomatoes, Onion",
-      "latency_ms": 5.54,
+      "latency_ms": 3.54,
       "top_results": [
         "10-Minute Tomato Garlic Egg Scramble",
         "Classic Egyptian Shakshuka",
@@ -30,7 +30,7 @@
     {
       "type": "ingredients",
       "query": "Eggs, Tomatoes, Garlic, Bell Pepper",
-      "latency_ms": 5.74,
+      "latency_ms": 3.57,
       "top_results": [
         "Classic Egyptian Shakshuka",
         "10-Minute Tomato Garlic Egg Scramble",
@@ -40,7 +40,7 @@
     {
       "type": "ingredients",
       "query": "Chicken, Garlic, Rice",
-      "latency_ms": 5.49,
+      "latency_ms": 3.39,
       "top_results": [
         "20-Minute One-Pan Garlic Chicken and Rice",
         "Chicken, Broccoli and Carrot Stir-Fry",
@@ -50,7 +50,7 @@
     {
       "type": "ingredients",
       "query": "Pasta, Tomatoes, Garlic",
-      "latency_ms": 8.64,
+      "latency_ms": 3.38,
       "top_results": [
         "15-Minute Garlic Tomato Pasta",
         "Baked Feta and Cherry Tomato Pasta",
@@ -60,17 +60,16 @@
     {
       "type": "search",
       "query": "quick egyptian lentils",
-      "latency_ms": 1.77,
+      "latency_ms": 1.1,
       "top_results": [
         "Shorbet Ads (Egyptian Red Lentil Soup)",
-        "Egyptian Koshari",
-        "Baladi Salad with Grilled Chicken"
+        "Egyptian Koshari"
       ]
     },
     {
       "type": "search",
       "query": "spicy garlic pasta tomato",
-      "latency_ms": 1.01,
+      "latency_ms": 0.69,
       "top_results": [
         "Spicy Garlic Tomato Rigatoni",
         "Quick Spicy Beef and Tomato Pasta"
